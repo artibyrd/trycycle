@@ -86,18 +86,31 @@ async function selectPalette(id: PaletteId): Promise<void> {
           >
             <div class="flex items-center justify-between">
               <span class="font-medium text-sm">{{ MUSCLE_PALETTES[id].label }}</span>
-              <div class="flex items-center gap-1">
-                <span
-                  v-for="(swatch, key) in MUSCLE_PALETTES[id].muscles"
-                  :key="key"
-                  class="h-3 w-3 rounded-full"
-                  :style="{ backgroundColor: swatch.fill }"
-                />
-              </div>
+              <Badge v-if="settingsStore.paletteId === id" variant="secondary" class="text-[10px]">
+                Active
+              </Badge>
             </div>
             <p class="text-xs text-muted-foreground mt-1">
               {{ MUSCLE_PALETTES[id].description }}
             </p>
+            <div class="mt-2.5 flex flex-wrap gap-1.5">
+              <span
+                v-for="(swatch, key) in MUSCLE_PALETTES[id].muscles"
+                :key="key"
+                class="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize"
+                :style="{
+                  backgroundColor: swatch.mutedBg,
+                  borderColor: swatch.fill,
+                  color: swatch.text,
+                }"
+              >
+                <span
+                  class="h-2 w-2 rounded-full shrink-0"
+                  :style="{ backgroundColor: swatch.fill }"
+                />
+                {{ key }}
+              </span>
+            </div>
           </button>
         </CardContent>
       </Card>
