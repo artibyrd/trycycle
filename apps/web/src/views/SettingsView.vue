@@ -1,0 +1,200 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import { MUSCLE_PALETTES, PALETTE_IDS, type PaletteId } from '@trycycle/shared';
+import { MapPin, Palette, RefreshCw } from 'lucide-vue-next';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import type { CityEntry } from '@/data/cityData';
+import { useAuthStore } from '@/stores/auth';
+import { useSettingsStore } from '@/stores/settings';
+import { useSyncStore } from '@/stores/sync';
+import { getSunTimes } from '@/utils/sunTimes';
+
+const settingsStore = useSettingsStore();
+const authStore = useAuthStore();
+const syncStore = useSyncStore();
+
+const cityQuery = ref('');
+const cityResults = ref<CityEntry[]>([]);
+
+watch(cityQuery, async (q) => {
+  if (!q.trim()) {
+    cityResults.value = [];
+    return;
+  }
+  const { searchCities } = await import('@/data/cityData');
+  cityResults.value = searchCities(q, 8);
+});
+
+const sunPreview = computed(() => getSunTimes(settingsStore.location, new Date()));
+
+function formatHour(hour: number): string {
+  const h = Math.floor(hour) % 24;
+  const m = Math.round((hour - Math.floor(hour)) * 60) % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+async function selectCity(city: CityEntry): Promise<void> {
+  await settingsStore.setLocation({
+    name: city.name,
+    country: city.country,
+    latitude: city.lat,
+    longitude: city.lng,
+  });
+  cityQuery.value = '';
+  cityResults.value = [];
+}
+
+async function selectPalette(id: PaletteId): Promise<void> {
+  await settingsStore.setPalette(id);
+}
+</script>
+
+<template>
+  <div class="space-y-6">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight">Settings</h1>
+      <p class="text-sm text-muted-foreground">
+        Configure CVD-accessible color palettes, solar sky location, and sync status.
+      </p>
+    </div>
+
+    <div class="grid gap-4 md:grid-cols-2">
+      <Card>
+        <CardHeader>
+          <CardTitle class="flex items-center gap-2">
+            <Palette class="h-4 w-4 text-primary" />
+            Color Vision Palette
+          </CardTitle>
+          <CardDescription>
+            Adjust the 5-muscle color swatches across the clock and fatigue bars.
+          </CardDescription>
+        </CardHeader>
+        <CardContent class="space-y-2.5">
+          <button
+            v-for="id in PALETTE_IDS"
+            :key="id"
+            type="button"
+            class="w-full text-left rounded-lg border p-3 transition-colors cursor-pointer"
+            :class="
+              settingsStore.paletteId === id
+                ? 'border-primary bg-primary/10'
+                : 'border-border hover:bg-accent/60'
+            "
+            @click="selectPalette(id)"
+          >
+            <div class="flex items-center justify-between">
+              <span class="font-medium text-sm">{{ MUSCLE_PALETTES[id].label }}</span>
+              <div class="flex items-center gap-1">
+                <span
+                  v-for="(swatch, key) in MUSCLE_PALETTES[id].muscles"
+                  :key="key"
+                  class="h-3 w-3 rounded-full"
+                  :style="{ backgroundColor: swatch.fill }"
+                />
+              </div>
+            </div>
+            <p class="text-xs text-muted-foreground mt-1">
+              {{ MUSCLE_PALETTES[id].description }}
+            </p>
+          </button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle class="flex items-center gap-2">
+            <MapPin class="h-4 w-4 text-primary" />
+            Solar Clock Location
+          </CardTitle>
+          <CardDescription>
+            Computes local sunrise &amp; sunset offline via SunCalc.
+          </CardDescription>
+        </CardHeader>
+        <CardContent class="space-y-3">
+          <div
+            class="flex items-center justify-between text-sm rounded-lg border border-border p-3"
+          >
+            <div>
+              <div class="font-medium">
+                {{
+                  settingsStore.location
+                    ? `${settingsStore.location.name}, ${settingsStore.location.country ?? ''}`
+                    : 'Default (06:00 / 18:00)'
+                }}
+              </div>
+              <div class="text-xs text-muted-foreground">
+                Sunrise {{ formatHour(sunPreview.sunriseHour) }} · Sunset
+                {{ formatHour(sunPreview.sunsetHour) }}
+              </div>
+            </div>
+            <Button
+              v-if="settingsStore.location"
+              variant="ghost"
+              size="sm"
+              @click="settingsStore.setLocation(null)"
+            >
+              Reset
+            </Button>
+          </div>
+
+          <input
+            v-model="cityQuery"
+            type="text"
+            placeholder="Search city (e.g., Denver, Tokyo, London)…"
+            class="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+          />
+
+          <div
+            v-if="cityResults.length > 0"
+            class="rounded-lg border border-border divide-y divide-border"
+          >
+            <button
+              v-for="city in cityResults"
+              :key="`${city.name}-${city.country}`"
+              type="button"
+              class="w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-accent cursor-pointer"
+              @click="selectCity(city)"
+            >
+              <span>{{ city.name }}, {{ city.country }}</span>
+              <span class="text-xs text-muted-foreground">
+                {{ city.lat.toFixed(2) }}, {{ city.lng.toFixed(2) }}
+              </span>
+            </button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+
+    <Card>
+      <CardHeader>
+        <CardTitle>Session &amp; Delta Sync</CardTitle>
+        <CardDescription>
+          Diagnostics for local IndexedDB queue and Cloudflare D1 sync.
+        </CardDescription>
+      </CardHeader>
+      <CardContent class="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <span class="text-muted-foreground">Auth status:</span>
+            <Badge variant="outline">
+              {{ authStore.status }}
+            </Badge>
+            <span v-if="authStore.user" class="text-xs text-muted-foreground">
+              {{ authStore.user.email }}
+            </span>
+          </div>
+          <div class="text-xs text-muted-foreground">
+            Last synced: {{ syncStore.lastSyncedAt ?? 'Never' }} · Pending changes:
+            {{ syncStore.pendingCount }}
+          </div>
+        </div>
+        <Button size="sm" variant="secondary" @click="syncStore.syncNow()">
+          <RefreshCw class="h-4 w-4" />
+          Sync Now
+        </Button>
+      </CardContent>
+    </Card>
+  </div>
+</template>

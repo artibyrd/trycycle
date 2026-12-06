@@ -5,7 +5,7 @@ Personal daily-routine optimizer, side-project finisher, and 5-stat cognitive-fa
 ## Workspace Map
 
 - `packages/shared`: Pure TypeScript domain models, CVD palettes, midnight-crossing time math, task prerequisite DAG, and 5-stat RPG fatigue simulation + ranker (`@trycycle/shared`).
-- `apps/api`: Cloudflare Worker (`Hono` + `Cloudflare D1` + `better-auth/minimal`) serving auth and multi-tenant delta sync.
+- `apps/api`: Cloudflare Worker (`Hono` + `Cloudflare D1` + `better-auth`) serving auth and multi-tenant delta sync.
 - `apps/web`: Offline-first Vue 3 + Vite + Tailwind CSS v4 + shadcn-vue + Pinia + Dexie PWA.
 - `/home/pendragon/Projects/trycycle-alpha`: Legacy archive — strictly **read-only**.
 
