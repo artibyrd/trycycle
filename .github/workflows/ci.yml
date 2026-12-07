@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qa-and-build:
+    name: QA & Build
+    runs-on: ubuntu-latest
+    env:
+      CI: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up Just
+        uses: extractions/setup-just@v3
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Run parallel QA gates (lint, format, typecheck, tests, governance)
+        run: just qa
+
+      - name: Verify production builds (shared, api worker dry-run, web PWA)
+        run: just build
