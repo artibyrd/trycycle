@@ -8,3 +8,5 @@ coverage/
 .DS_Store
 *.tsbuildinfo
 .vite/
+__pycache__/
+*.pyc

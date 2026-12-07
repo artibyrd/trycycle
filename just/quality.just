@@ -48,10 +48,15 @@ test-watch target="shared":
             ;;
     esac
 
-# Full parallel read-only QA gate (lint + format-check + typecheck + test)
+# Run fast (<0.3s) repository governance checks (AGENTS.md ceiling, path leaks, Justfile default)
+[group('qa: safe')]
+check-governance:
+    python3 -B -m unittest discover -s tests/governance -v
+
+# Full parallel read-only QA gate (lint + format-check + typecheck + test + governance)
 [group('qa: safe')]
 [parallel]
-qa: lint format-check typecheck test
+qa: lint format-check typecheck test check-governance
     @echo ""
     @echo -e "\033[1;32m🎉 All Trycycle v2 QA gates passed cleanly in parallel!\033[0m"
     @echo -e "\033[1;36m💡 NEXT STEP: Run 'just build' to verify production bundles or 'just status' before committing.\033[0m"
