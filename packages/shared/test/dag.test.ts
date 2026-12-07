@@ -6,6 +6,8 @@ import {
   createStatVector,
   detectCycle,
   getEligibleTasks,
+  getProjectLastTouchedAt,
+  getTaskBlockingStatus,
   hasCycle,
 } from '../src/index';
 
@@ -214,6 +216,87 @@ describe('tasks/dag', () => {
       expect(getEligibleTasks(projects, [task], history, '2026-12-06').map((t) => t.id)).toEqual([
         'stretch',
       ]);
+    });
+  });
+
+  describe('getTaskBlockingStatus', () => {
+    it('returns unmet prerequisites in order, ignores deleted/missing prereqs, and counts live dependents', () => {
+      const tasks = [
+        makeTask({ id: 't1', projectId: 'p1', done: false }),
+        makeTask({ id: 't2', projectId: 'p1', done: true }),
+        makeTask({ id: 't3', projectId: 'p1', done: false }),
+        makeTask({ id: 't-del', projectId: 'p1', done: false, deletedAt: NOW }),
+        makeTask({
+          id: 'target',
+          projectId: 'p1',
+          prerequisites: ['t3', 't2', 't1', 't-del', 'missing'],
+        }),
+        makeTask({ id: 'dep-1', projectId: 'p1', prerequisites: ['target'] }),
+        makeTask({ id: 'dep-2', projectId: 'p1', prerequisites: ['t1', 'target'] }),
+        makeTask({ id: 'dep-del', projectId: 'p1', prerequisites: ['target'], deletedAt: NOW }),
+      ];
+
+      expect(getTaskBlockingStatus(tasks, 'target')).toEqual({
+        isBlocked: true,
+        unmetPrereqIds: ['t3', 't1'],
+        dependentsCount: 2,
+      });
+
+      expect(getTaskBlockingStatus(tasks, 't1')).toEqual({
+        isBlocked: false,
+        unmetPrereqIds: [],
+        dependentsCount: 2,
+      });
+
+      expect(getTaskBlockingStatus(tasks, 't-del')).toEqual({
+        isBlocked: false,
+        unmetPrereqIds: [],
+        dependentsCount: 0,
+      });
+
+      expect(getTaskBlockingStatus(tasks, 'unknown')).toEqual({
+        isBlocked: false,
+        unmetPrereqIds: [],
+        dependentsCount: 0,
+      });
+    });
+
+    it('reports unblocked once all live prerequisites are done', () => {
+      const tasks = [
+        makeTask({ id: 't1', projectId: 'p1', done: true }),
+        makeTask({ id: 't2', projectId: 'p1', prerequisites: ['t1'], done: false }),
+      ];
+
+      expect(getTaskBlockingStatus(tasks, 't2')).toEqual({
+        isBlocked: false,
+        unmetPrereqIds: [],
+        dependentsCount: 0,
+      });
+    });
+  });
+
+  describe('getProjectLastTouchedAt', () => {
+    it('returns the latest date among non-deleted done TimeBlocks for the project, or null', () => {
+      const p1 = makeProject({ id: 'p1' });
+      const p2 = makeProject({ id: 'p2' });
+      const history: TimeBlock[] = [
+        makeBlock({ id: 'b1', date: '2026-12-02', projectId: 'p1', status: 'done' }),
+        makeBlock({ id: 'b2', date: '2026-12-05', projectId: 'p1', status: 'done' }),
+        makeBlock({ id: 'b3', date: '2026-12-08', projectId: 'p1', status: 'planned' }),
+        makeBlock({ id: 'b4', date: '2026-12-09', projectId: 'p1', status: 'skipped' }),
+        makeBlock({
+          id: 'b5',
+          date: '2026-12-10',
+          projectId: 'p1',
+          status: 'done',
+          deletedAt: NOW,
+        }),
+        makeBlock({ id: 'b6', date: '2026-12-11', projectId: 'p2', status: 'done' }),
+      ];
+
+      expect(getProjectLastTouchedAt(p1, history)).toBe('2026-12-05');
+      expect(getProjectLastTouchedAt(p2, history)).toBe('2026-12-11');
+      expect(getProjectLastTouchedAt(makeProject({ id: 'p3' }), history)).toBeNull();
     });
   });
 });

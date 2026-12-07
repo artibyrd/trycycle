@@ -199,3 +199,66 @@ export function getEligibleTasks(
 
   return eligible;
 }
+
+export interface TaskBlockingStatus {
+  isBlocked: boolean;
+  unmetPrereqIds: string[];
+  dependentsCount: number;
+}
+
+export function getTaskBlockingStatus(tasks: readonly Task[], taskId: string): TaskBlockingStatus {
+  const liveTasksById = new Map<string, Task>();
+  for (const task of tasks) {
+    if (task.deletedAt === null) {
+      liveTasksById.set(task.id, task);
+    }
+  }
+
+  const target = liveTasksById.get(taskId);
+  if (!target) {
+    return {
+      isBlocked: false,
+      unmetPrereqIds: [],
+      dependentsCount: 0,
+    };
+  }
+
+  const unmetPrereqIds: string[] = [];
+  for (const prereqId of target.prerequisites) {
+    const prereq = liveTasksById.get(prereqId);
+    if (prereq !== undefined && !prereq.done) {
+      unmetPrereqIds.push(prereqId);
+    }
+  }
+
+  let dependentsCount = 0;
+  for (const other of liveTasksById.values()) {
+    if (other.id !== taskId && other.prerequisites.includes(taskId)) {
+      dependentsCount++;
+    }
+  }
+
+  return {
+    isBlocked: unmetPrereqIds.length > 0,
+    unmetPrereqIds,
+    dependentsCount,
+  };
+}
+
+export function getProjectLastTouchedAt(
+  project: Project,
+  blocksHistory: readonly TimeBlock[],
+): string | null {
+  let latestDate: string | null = null;
+
+  for (const block of blocksHistory) {
+    if (block.deletedAt !== null || block.status !== 'done' || block.projectId !== project.id) {
+      continue;
+    }
+    if (latestDate === null || block.date > latestDate) {
+      latestDate = block.date;
+    }
+  }
+
+  return latestDate;
+}
