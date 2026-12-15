@@ -2,9 +2,13 @@
 export * from './models/types';
 export * from './models/presets';
 export * from './models/palettes';
+export * from './models/markdown';
 
 // Midnight-crossing time math
 export * from './time/intervals';
+
+// Day templates & slot validation
+export * from './templates/resolve';
 
 // Task prerequisite DAG & recurring eligibility
 export * from './tasks/dag';

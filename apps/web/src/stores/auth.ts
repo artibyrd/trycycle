@@ -1,7 +1,6 @@
 import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
 import { clearDomainData, db, getLastUserId, setLastUserId, type TrycycleWebDB } from '@/db/dexie';
-import { useProjectsStore } from '@/stores/projects';
 import { useSyncStore } from '@/stores/sync';
 
 export interface AuthUser {
@@ -37,8 +36,7 @@ export const useAuthStore = defineStore('auth', () => {
     const syncStore = useSyncStore();
     await syncStore.refreshMeta();
     if (activeDb === db) {
-      const projectsStore = useProjectsStore();
-      await projectsStore.hydrate();
+      await syncStore.notifyDataChanged();
     }
   }
 

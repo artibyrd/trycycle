@@ -25,8 +25,21 @@ export const useSyncStore = defineStore('sync', () => {
   let client = new SyncClient(activeDb, new HttpSyncTransport('/api/sync'));
   let backgroundTimer: ReturnType<typeof setTimeout> | null = null;
   let listenersAttached = false;
+  const dataChangedListeners = new Set<() => Promise<void> | void>();
 
   const hasPendingChanges = computed(() => pendingCount.value > 0);
+
+  function onDataChanged(listener: () => Promise<void> | void): () => void {
+    dataChangedListeners.add(listener);
+    return () => {
+      dataChangedListeners.delete(listener);
+    };
+  }
+
+  async function notifyDataChanged(): Promise<void> {
+    const listeners = Array.from(dataChangedListeners);
+    await Promise.all(listeners.map((listener) => listener()));
+  }
 
   function configure(database: TrycycleWebDB, transport: SyncTransport): void {
     activeDb = database;
@@ -80,6 +93,7 @@ export const useSyncStore = defineStore('sync', () => {
     try {
       const result = await client.syncNow();
       await refreshMeta();
+      await notifyDataChanged();
       status.value = 'idle';
       return result;
     } catch (err) {
@@ -124,5 +138,7 @@ export const useSyncStore = defineStore('sync', () => {
     refreshMeta,
     syncNow,
     scheduleBackgroundSync,
+    onDataChanged,
+    notifyDataChanged,
   };
 });
