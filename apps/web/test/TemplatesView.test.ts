@@ -146,9 +146,16 @@ describe('TemplatesView & DashboardView (Slice 2.4)', () => {
     });
     expect(wrapper.text()).toContain('Overnight');
 
+    // Wait for first dialog to close cleanly before reopening under heavy parallel load
+    await vi.waitFor(() => {
+      expect(body.find('[data-testid="slot-label-input"]').exists()).toBe(false);
+    });
+
     // Attempt overlapping early-morning slot 06:30 (390) -> 08:00 (480)
     await wrapper.find('[data-testid="add-slot-btn"]').trigger('click');
-    await flushPromises();
+    await vi.waitFor(() => {
+      expect(body.find('[data-testid="slot-label-input"]').exists()).toBe(true);
+    });
 
     await body.find('[data-testid="slot-label-input"]').setValue('Early Run');
     await body.find('[data-testid="slot-start-select"]').setValue('390');

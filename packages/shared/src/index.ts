@@ -4,11 +4,15 @@ export * from './models/presets';
 export * from './models/palettes';
 export * from './models/markdown';
 
-// Midnight-crossing time math
+// Midnight-crossing time math & radial drag/resize geometry
 export * from './time/intervals';
+export * from './time/radial';
 
 // Day templates & slot validation
 export * from './templates/resolve';
+
+// Donut visual lenses & concentric comparison rings
+export * from './schedule/rings';
 
 // Task prerequisite DAG & recurring eligibility
 export * from './tasks/dag';

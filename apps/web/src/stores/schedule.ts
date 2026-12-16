@@ -1,17 +1,58 @@
 import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
 import {
-  type DailyLog,
-  type ResolvedDayTemplate,
-  type TimeBlock,
+  MINUTES_PER_DAY,
+  addDaysToIsoDate,
   createStatLevels,
+  createStatVector,
+  durationMinutes,
   getWeekdayForIsoDate,
+  resolveComparisonRing,
   resolveTemplateForDate,
+  simulateDayStats,
   stampTemplateToBlocks,
+  type BlockRole,
+  type BlockStatus,
+  type ComparisonRingPreset,
+  type DailyLog,
+  type DaySimulationResult,
+  type DonutLens,
+  type Project,
+  type ResolvedComparisonRing,
+  type ResolvedDayTemplate,
+  type StatVector,
+  type Strictness,
+  type Task,
+  type TimeBlock,
 } from '@trycycle/shared';
 import { db, saveLocalRecord, tombstoneLocalRecord, type TrycycleWebDB } from '@/db/dexie';
 import { useSyncStore } from '@/stores/sync';
 import { useTemplatesStore } from '@/stores/templates';
+
+export interface CreateTimeBlockInput {
+  date: string;
+  label: string;
+  role: BlockRole;
+  strictness: Strictness;
+  startMinute: number;
+  endMinute: number;
+  status?: BlockStatus;
+  taskId?: string | null;
+  projectId?: string | null;
+  statProfile?: Partial<StatVector>;
+}
+
+export interface UpdateTimeBlockPatch {
+  label?: string;
+  role?: BlockRole;
+  strictness?: Strictness;
+  startMinute?: number;
+  endMinute?: number;
+  status?: BlockStatus;
+  taskId?: string | null;
+  projectId?: string | null;
+  statProfile?: StatVector;
+}
 
 export function formatLocalIsoDate(date: Date = new Date()): string {
   const year = date.getFullYear();
@@ -25,6 +66,35 @@ function generateUuid(): string {
     return crypto.randomUUID();
   }
   return `local-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function normalizeOptionalId(id: string | null | undefined): string | null {
+  if (typeof id !== 'string') {
+    return null;
+  }
+  const trimmed = id.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function assertValidSpan(startMinute: number, endMinute: number): void {
+  const validStart =
+    Number.isInteger(startMinute) && startMinute >= 0 && startMinute <= MINUTES_PER_DAY - 1;
+  const validEnd = Number.isInteger(endMinute) && endMinute >= 0 && endMinute <= MINUTES_PER_DAY;
+  if (!validStart || !validEnd) {
+    throw new Error(`Invalid TimeBlock range: ${startMinute}..${endMinute}`);
+  }
+  if (durationMinutes(startMinute, endMinute) <= 0) {
+    throw new Error('TimeBlock must have positive duration.');
+  }
+}
+
+function sortTimeBlocks(list: readonly TimeBlock[]): TimeBlock[] {
+  return list
+    .slice()
+    .sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) || a.startMinute - b.startMinute || a.id.localeCompare(b.id),
+    );
 }
 
 function pickLatestDailyLog(logs: readonly DailyLog[], dateStr: string): DailyLog | null {
@@ -47,6 +117,8 @@ function pickLatestDailyLog(logs: readonly DailyLog[], dateStr: string): DailyLo
 export const useScheduleStore = defineStore('schedule', () => {
   const dailyLogs = ref<DailyLog[]>([]);
   const timeBlocks = ref<TimeBlock[]>([]);
+  const selectedDate = ref<string>(formatLocalIsoDate());
+  const activeLens = ref<DonutLens>('hybrid');
   const hydrated = ref(false);
 
   let activeDb: TrycycleWebDB = db;
@@ -61,6 +133,19 @@ export const useScheduleStore = defineStore('schedule', () => {
     timeBlocks.value.filter((block) => block.deletedAt === null),
   );
 
+  function setSelectedDate(dateStr: string): void {
+    getWeekdayForIsoDate(dateStr);
+    selectedDate.value = dateStr;
+  }
+
+  function shiftSelectedDate(deltaDays: number): void {
+    selectedDate.value = addDaysToIsoDate(selectedDate.value, deltaDays);
+  }
+
+  function setActiveLens(lens: DonutLens): void {
+    activeLens.value = lens;
+  }
+
   async function hydrate(): Promise<void> {
     const [allLogs, allBlocks] = await Promise.all([
       activeDb.dailyLogs.toArray(),
@@ -69,12 +154,7 @@ export const useScheduleStore = defineStore('schedule', () => {
     dailyLogs.value = allLogs
       .filter((l) => l.deletedAt === null)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id));
-    timeBlocks.value = allBlocks
-      .filter((b) => b.deletedAt === null)
-      .sort(
-        (a, b) =>
-          a.date.localeCompare(b.date) || a.startMinute - b.startMinute || a.id.localeCompare(b.id),
-      );
+    timeBlocks.value = sortTimeBlocks(allBlocks.filter((b) => b.deletedAt === null));
     hydrated.value = true;
   }
 
@@ -93,6 +173,24 @@ export const useScheduleStore = defineStore('schedule', () => {
     return resolveTemplateForDate(templatesStore.visibleTemplates, getDailyLog(dateStr), dateStr);
   }
 
+  function daySimulationForDate(dateStr: string): DaySimulationResult {
+    const log = getDailyLog(dateStr);
+    const morningStats = log?.morningStats ?? createStatLevels(100);
+    return simulateDayStats(morningStats, blocksForDate(dateStr));
+  }
+
+  function comparisonRingForDate(
+    preset: ComparisonRingPreset,
+    dateStr: string,
+  ): ResolvedComparisonRing {
+    const templatesStore = useTemplatesStore();
+    return resolveComparisonRing(preset, dateStr, {
+      timeBlocks: visibleTimeBlocks.value,
+      dailyLogs: visibleDailyLogs.value,
+      templates: templatesStore.visibleTemplates,
+    });
+  }
+
   async function findExistingDailyLog(dateStr: string): Promise<DailyLog | null> {
     const dbLogs = await activeDb.dailyLogs.where('date').equals(dateStr).toArray();
     return pickLatestDailyLog(dbLogs, dateStr);
@@ -105,6 +203,20 @@ export const useScheduleStore = defineStore('schedule', () => {
       : [log, ...dailyLogs.value];
   }
 
+  function upsertTimeBlockInMemory(block: TimeBlock): void {
+    const exists = timeBlocks.value.some((item) => item.id === block.id);
+    const next = exists
+      ? timeBlocks.value.map((item) => (item.id === block.id ? block : item))
+      : [...timeBlocks.value, block];
+    timeBlocks.value = sortTimeBlocks(next);
+  }
+
+  async function notifySync(): Promise<void> {
+    const syncStore = useSyncStore();
+    await syncStore.refreshMeta();
+    syncStore.scheduleBackgroundSync();
+  }
+
   async function setDateTemplateOverride(
     dateStr: string,
     templateId: string | null,
@@ -112,8 +224,7 @@ export const useScheduleStore = defineStore('schedule', () => {
   ): Promise<DailyLog> {
     getWeekdayForIsoDate(dateStr);
 
-    const normalizedTemplateId =
-      templateId !== null && templateId.trim().length > 0 ? templateId : null;
+    const normalizedTemplateId = normalizeOptionalId(templateId);
 
     const existing = await findExistingDailyLog(dateStr);
     const nextLog: DailyLog = existing
@@ -140,10 +251,7 @@ export const useScheduleStore = defineStore('schedule', () => {
 
     await saveLocalRecord('dailyLogs', nextLog, activeDb);
     upsertDailyLogInMemory(nextLog);
-
-    const syncStore = useSyncStore();
-    await syncStore.refreshMeta();
-    syncStore.scheduleBackgroundSync();
+    await notifySync();
 
     return nextLog;
   }
@@ -168,10 +276,7 @@ export const useScheduleStore = defineStore('schedule', () => {
 
     await saveLocalRecord('dailyLogs', updated, activeDb);
     upsertDailyLogInMemory(updated);
-
-    const syncStore = useSyncStore();
-    await syncStore.refreshMeta();
-    syncStore.scheduleBackgroundSync();
+    await notifySync();
 
     return updated;
   }
@@ -200,31 +305,206 @@ export const useScheduleStore = defineStore('schedule', () => {
       await saveLocalRecord('timeBlocks', block, activeDb);
     }
 
-    timeBlocks.value = [
+    timeBlocks.value = sortTimeBlocks([
       ...timeBlocks.value.filter((block) => !tombstonedIds.has(block.id)),
       ...stamped,
-    ];
+    ]);
 
-    const syncStore = useSyncStore();
-    await syncStore.refreshMeta();
-    syncStore.scheduleBackgroundSync();
+    await notifySync();
 
     return stamped;
+  }
+
+  async function createBlock(
+    input: CreateTimeBlockInput,
+    nowIso: string = new Date().toISOString(),
+  ): Promise<TimeBlock> {
+    getWeekdayForIsoDate(input.date);
+    const trimmedLabel = input.label.trim();
+    if (!trimmedLabel) {
+      throw new Error('TimeBlock label is required.');
+    }
+    assertValidSpan(input.startMinute, input.endMinute);
+
+    const block: TimeBlock = {
+      id: generateUuid(),
+      date: input.date,
+      label: trimmedLabel,
+      role: input.role,
+      strictness: input.strictness,
+      startMinute: input.startMinute,
+      endMinute: input.endMinute,
+      status: input.status ?? 'planned',
+      taskId: normalizeOptionalId(input.taskId),
+      projectId: normalizeOptionalId(input.projectId),
+      statProfile: createStatVector(input.statProfile),
+      updatedAt: nowIso,
+      deletedAt: null,
+    };
+
+    await saveLocalRecord('timeBlocks', block, activeDb);
+    upsertTimeBlockInMemory(block);
+    await notifySync();
+
+    return block;
+  }
+
+  async function updateBlock(
+    id: string,
+    patch: UpdateTimeBlockPatch,
+    nowIso: string = new Date().toISOString(),
+  ): Promise<TimeBlock> {
+    const existing =
+      (await activeDb.timeBlocks.get(id)) ?? timeBlocks.value.find((b) => b.id === id);
+    if (!existing || existing.deletedAt !== null) {
+      throw new Error(`TimeBlock not found: ${id}`);
+    }
+
+    const nextLabel = patch.label !== undefined ? patch.label.trim() : existing.label;
+    if (!nextLabel) {
+      throw new Error('TimeBlock label is required.');
+    }
+
+    const nextStart = patch.startMinute ?? existing.startMinute;
+    const nextEnd = patch.endMinute ?? existing.endMinute;
+    assertValidSpan(nextStart, nextEnd);
+
+    const updated: TimeBlock = {
+      ...existing,
+      label: nextLabel,
+      role: patch.role ?? existing.role,
+      strictness: patch.strictness ?? existing.strictness,
+      startMinute: nextStart,
+      endMinute: nextEnd,
+      status: patch.status ?? existing.status,
+      taskId: patch.taskId !== undefined ? normalizeOptionalId(patch.taskId) : existing.taskId,
+      projectId:
+        patch.projectId !== undefined ? normalizeOptionalId(patch.projectId) : existing.projectId,
+      statProfile:
+        patch.statProfile !== undefined
+          ? createStatVector(patch.statProfile)
+          : { ...existing.statProfile },
+      updatedAt: nowIso,
+      deletedAt: null,
+    };
+
+    await saveLocalRecord('timeBlocks', updated, activeDb);
+    upsertTimeBlockInMemory(updated);
+    await notifySync();
+
+    return updated;
+  }
+
+  async function moveOrResizeBlock(
+    id: string,
+    nextStartMinute: number,
+    nextEndMinute: number,
+    nowIso: string = new Date().toISOString(),
+  ): Promise<TimeBlock> {
+    return updateBlock(id, { startMinute: nextStartMinute, endMinute: nextEndMinute }, nowIso);
+  }
+
+  async function setBlockStatus(
+    id: string,
+    status: BlockStatus,
+    nowIso: string = new Date().toISOString(),
+  ): Promise<TimeBlock> {
+    return updateBlock(id, { status }, nowIso);
+  }
+
+  async function deleteBlock(id: string, nowIso: string = new Date().toISOString()): Promise<void> {
+    await tombstoneLocalRecord('timeBlocks', id, nowIso, activeDb);
+    timeBlocks.value = timeBlocks.value.filter((block) => block.id !== id);
+    await notifySync();
+  }
+
+  async function swapBlockWithTask(
+    blockId: string,
+    task: Task,
+    project: Project,
+    nowIso: string = new Date().toISOString(),
+  ): Promise<TimeBlock> {
+    return updateBlock(
+      blockId,
+      {
+        label: task.title,
+        role: project.kind === 'recurring' ? 'routine' : 'project',
+        taskId: task.id,
+        projectId: project.id,
+        statProfile: createStatVector(task.statProfile),
+        status: 'planned',
+      },
+      nowIso,
+    );
+  }
+
+  async function saveMorningPlanSnapshot(
+    dateStr: string,
+    nowIso: string = new Date().toISOString(),
+  ): Promise<DailyLog> {
+    getWeekdayForIsoDate(dateStr);
+
+    const snapshot: TimeBlock[] = blocksForDate(dateStr).map((block) => ({
+      ...block,
+      statProfile: { ...block.statProfile },
+    }));
+
+    const existing = await findExistingDailyLog(dateStr);
+    const nextLog: DailyLog = existing
+      ? {
+          ...existing,
+          morningPlanSnapshot: snapshot,
+          updatedAt: nowIso,
+          deletedAt: null,
+        }
+      : {
+          id: `daily-${dateStr}`,
+          date: dateStr,
+          templateId: null,
+          isTemplateOverride: false,
+          morningStats: createStatLevels(100),
+          morningCheckedIn: false,
+          eveningReconciled: false,
+          endingStats: null,
+          morningPlanSnapshot: snapshot,
+          updatedAt: nowIso,
+          deletedAt: null,
+        };
+
+    await saveLocalRecord('dailyLogs', nextLog, activeDb);
+    upsertDailyLogInMemory(nextLog);
+    await notifySync();
+
+    return nextLog;
   }
 
   return {
     dailyLogs,
     timeBlocks,
+    selectedDate,
+    activeLens,
     hydrated,
     visibleDailyLogs,
     visibleTimeBlocks,
     configure,
     hydrate,
+    setSelectedDate,
+    shiftSelectedDate,
+    setActiveLens,
     getDailyLog,
     blocksForDate,
     resolvedTemplateForDate,
+    daySimulationForDate,
+    comparisonRingForDate,
     setDateTemplateOverride,
     clearDateTemplateOverride,
     stampTemplateForDate,
+    createBlock,
+    updateBlock,
+    moveOrResizeBlock,
+    setBlockStatus,
+    deleteBlock,
+    swapBlockWithTask,
+    saveMorningPlanSnapshot,
   };
 });

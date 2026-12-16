@@ -39,7 +39,7 @@ export const useSettingsStore = defineStore('settings', () => {
       PREFS_KEY,
       {
         paletteId: paletteId.value,
-        location: location.value,
+        location: location.value ? { ...location.value } : null,
         use24HourClock: use24HourClock.value,
       },
       db,

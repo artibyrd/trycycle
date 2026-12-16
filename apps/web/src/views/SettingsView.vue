@@ -17,6 +17,10 @@ const syncStore = useSyncStore();
 
 const cityQuery = ref('');
 const cityResults = ref<CityEntry[]>([]);
+const customLabel = ref('');
+const customLat = ref('');
+const customLng = ref('');
+const customCoordError = ref<string | null>(null);
 
 watch(cityQuery, async (q) => {
   if (!q.trim()) {
@@ -44,6 +48,30 @@ async function selectCity(city: CityEntry): Promise<void> {
   });
   cityQuery.value = '';
   cityResults.value = [];
+  customCoordError.value = null;
+}
+
+async function saveCustomCoordinates(): Promise<void> {
+  customCoordError.value = null;
+  const lat = Number(customLat.value);
+  const lng = Number(customLng.value);
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+    customCoordError.value = 'Latitude must be between -90 and 90.';
+    return;
+  }
+  if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+    customCoordError.value = 'Longitude must be between -180 and 180.';
+    return;
+  }
+  const name = customLabel.value.trim() || `Custom (${lat.toFixed(2)}, ${lng.toFixed(2)})`;
+  await settingsStore.setLocation({
+    name,
+    latitude: lat,
+    longitude: lng,
+  });
+  customLabel.value = '';
+  customLat.value = '';
+  customLng.value = '';
 }
 
 async function selectPalette(id: PaletteId): Promise<void> {
@@ -133,7 +161,9 @@ async function selectPalette(id: PaletteId): Promise<void> {
               <div class="font-medium">
                 {{
                   settingsStore.location
-                    ? `${settingsStore.location.name}, ${settingsStore.location.country ?? ''}`
+                    ? settingsStore.location.country
+                      ? `${settingsStore.location.name}, ${settingsStore.location.country}`
+                      : settingsStore.location.name
                     : 'Default (06:00 / 18:00)'
                 }}
               </div>
@@ -176,6 +206,51 @@ async function selectPalette(id: PaletteId): Promise<void> {
               </span>
             </button>
           </div>
+
+          <form
+            class="pt-2 border-t border-border space-y-2"
+            data-testid="custom-coords-form"
+            @submit.prevent="saveCustomCoordinates"
+          >
+            <div class="text-xs font-medium text-muted-foreground">Or enter custom coordinates</div>
+            <div class="grid gap-2 sm:grid-cols-3">
+              <input
+                v-model="customLabel"
+                type="text"
+                placeholder="Label (optional)"
+                data-testid="custom-coord-label"
+                class="h-8 rounded-md border border-input bg-background px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+              <input
+                v-model="customLat"
+                type="number"
+                step="any"
+                min="-90"
+                max="90"
+                placeholder="Lat (-90..90)"
+                data-testid="custom-coord-lat"
+                required
+                class="h-8 rounded-md border border-input bg-background px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+              <input
+                v-model="customLng"
+                type="number"
+                step="any"
+                min="-180"
+                max="180"
+                placeholder="Lng (-180..180)"
+                data-testid="custom-coord-lng"
+                required
+                class="h-8 rounded-md border border-input bg-background px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+            </div>
+            <p v-if="customCoordError" class="text-xs text-destructive" role="alert">
+              {{ customCoordError }}
+            </p>
+            <Button type="submit" size="sm" variant="outline" data-testid="save-custom-coords-btn">
+              Save Coordinates
+            </Button>
+          </form>
         </CardContent>
       </Card>
     </div>
