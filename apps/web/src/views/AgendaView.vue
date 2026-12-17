@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import {
   DEFAULT_FATIGUE_CONFIG,
   DONUT_LENSES,
-  MINUTES_PER_DAY,
   MUSCLE_GROUPS,
   durationMinutes,
   findOpenGaps,
@@ -18,10 +17,13 @@ import {
   ChevronRight,
   Layers,
   Plus,
+  RefreshCw,
   Sparkles,
+  Trash2,
   Wand2,
 } from 'lucide-vue-next';
 import AgendaRowCard from '@/components/agenda/AgendaRowCard.vue';
+import PlanDraftDialog from '@/components/daily/PlanDraftDialog.vue';
 import BlockDetailPopover from '@/components/schedule/BlockDetailPopover.vue';
 import BlockFormDialog from '@/components/schedule/BlockFormDialog.vue';
 import GapSuggestionsPopover from '@/components/schedule/GapSuggestionsPopover.vue';
@@ -30,30 +32,35 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { formatLocalIsoDate, useScheduleStore } from '@/stores/schedule';
 import { useSettingsStore } from '@/stores/settings';
+import { formatClockMinute } from '@/utils/timeFormat';
 
 const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
+type BlockEntry = {
+  kind: 'block';
+  key: string;
+  startMinute: number;
+  endMinute: number;
+  block: TimeBlock;
+  isOvernight: boolean;
+  segmentPosition: 'morning' | 'night' | null;
+};
 type TimelineEntry =
-  | {
-      kind: 'block';
-      key: string;
-      startMinute: number;
-      endMinute: number;
-      block: TimeBlock;
-      isOvernight: boolean;
-      segmentPosition: 'morning' | 'night' | null;
-    }
+  | BlockEntry
   | { kind: 'gap'; key: string; startMinute: number; endMinute: number; gap: TimeInterval };
 
 const scheduleStore = useScheduleStore();
 const settingsStore = useSettingsStore();
-
 const stamping = ref(false);
 const selectedBlockId = ref<string | null>(null);
 const detailOpen = ref(false);
 const gapPopoverOpen = ref(false);
 const activeGap = ref<TimeInterval | null>(null);
 const previewStats = ref<StatLevels | null>(null);
+const planDialog = ref<{ open: boolean; mode: 'auto-fill' | 'replan' }>({
+  open: false,
+  mode: 'auto-fill',
+});
 const blockForm = ref<{
   open: boolean;
   mode: 'create' | 'edit';
@@ -74,15 +81,16 @@ const statItems = computed(() => {
   const active = previewStats.value ?? baselineStats.value;
   return MUSCLE_GROUPS.map((muscle) => {
     const val = active[muscle];
-    const swatch = settingsStore.activePalette.muscles[muscle];
+    const { fill, stroke } = settingsStore.activePalette.muscles[muscle];
     const diff = previewStats.value ? Math.round(val - baselineStats.value[muscle]) : null;
+    const delta = diff === null ? null : diff === 0 ? '±0' : diff > 0 ? `+${diff}` : `${diff}`;
     return {
       muscle,
       pct: Math.round(val),
       isRedZone: val < DEFAULT_FATIGUE_CONFIG.redZoneThreshold,
-      fill: swatch.fill,
-      stroke: swatch.stroke,
-      delta: diff === null ? null : diff === 0 ? '±0' : diff > 0 ? `+${diff}` : `${diff}`,
+      fill,
+      stroke,
+      delta,
     };
   });
 });
@@ -134,24 +142,12 @@ const timelineEntries = computed<TimelineEntry[]>(() => {
   );
 });
 
-function formatClock(minute: number): string {
-  const clamped = Math.max(0, Math.min(MINUTES_PER_DAY, Math.round(minute)));
-  const h = Math.floor(clamped / 60);
-  const m = clamped % 60;
-  if (settingsStore.use24HourClock) {
-    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-  }
-  const normalizedH = h % 24;
-  return `${normalizedH % 12 === 0 ? 12 : normalizedH % 12}:${String(m).padStart(2, '0')} ${normalizedH >= 12 ? 'PM' : 'AM'}`;
-}
-
-function formatHoursMinutes(mins: number): string {
+const formatHoursMinutes = (mins: number): string => {
   const safe = Math.max(0, Math.round(mins));
   const h = Math.floor(safe / 60);
   const m = safe % 60;
-  if (h === 0) return `${m}m`;
-  return m === 0 ? `${h}h` : `${h}h ${m}m`;
-}
+  return h === 0 ? `${m}m` : m === 0 ? `${h}h` : `${h}h ${m}m`;
+};
 
 function handleDateChange(event: Event): void {
   const value = (event.target as HTMLInputElement).value;
@@ -173,23 +169,38 @@ async function handleStampTemplate(): Promise<void> {
   }
 }
 
-function openCreateBlock(range: TimeInterval | null = null): void {
-  blockForm.value = { open: true, mode: 'create', block: null, range };
-}
-
-function openEditBlock(block: TimeBlock): void {
+const openCreateBlock = (range: TimeInterval | null = null) =>
+  (blockForm.value = { open: true, mode: 'create', block: null, range });
+const openEditBlock = (block: TimeBlock) => {
   detailOpen.value = false;
   blockForm.value = { open: true, mode: 'edit', block, range: null };
-}
-
-function openInspectBlock(block: TimeBlock): void {
+};
+const openInspectBlock = (block: TimeBlock) => {
   selectedBlockId.value = block.id;
   detailOpen.value = true;
-}
-
-function openGapSuggestions(gap: TimeInterval): void {
+};
+const openGapSuggestions = (gap: TimeInterval) => {
   activeGap.value = gap;
   gapPopoverOpen.value = true;
+};
+const confirmClearDay = ref(false);
+const clearingDay = ref(false);
+watch(selectedDate, () => (confirmClearDay.value = false));
+
+async function handleClearDay(): Promise<void> {
+  if (!confirmClearDay.value) {
+    confirmClearDay.value = true;
+    return;
+  }
+  clearingDay.value = true;
+  try {
+    await scheduleStore.clearDay(selectedDate.value);
+    detailOpen.value = false;
+    selectedBlockId.value = null;
+  } finally {
+    clearingDay.value = false;
+    confirmClearDay.value = false;
+  }
 }
 
 async function handleDeleteBlock(blockId: string): Promise<void> {
@@ -210,10 +221,36 @@ async function handleDeleteBlock(blockId: string): Promise<void> {
           Chronological 24-hour agenda synchronized with the donut clock.
         </p>
       </div>
-      <Button size="sm" data-testid="agenda-add-block-btn" @click="openCreateBlock()">
-        <Plus class="h-4 w-4" />
-        Add Block
-      </Button>
+      <div class="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          variant="secondary"
+          data-testid="agenda-autofill-btn"
+          @click="planDialog = { open: true, mode: 'auto-fill' }"
+          ><Wand2 class="h-3.5 w-3.5" /> Auto-Fill</Button
+        >
+        <Button
+          size="sm"
+          variant="outline"
+          data-testid="agenda-resuggest-btn"
+          @click="planDialog = { open: true, mode: 'replan' }"
+          ><RefreshCw class="h-3.5 w-3.5" /> Re-Suggest</Button
+        >
+        <Button
+          v-if="dayBlocks.length > 0"
+          size="sm"
+          :variant="confirmClearDay ? 'destructive' : 'ghost'"
+          data-testid="agenda-clear-day-btn"
+          :disabled="clearingDay"
+          @click="handleClearDay"
+          @blur="confirmClearDay = false"
+          ><Trash2 class="h-3.5 w-3.5" />
+          {{ confirmClearDay ? 'Confirm Clear' : 'Clear Day' }}</Button
+        >
+        <Button size="sm" data-testid="agenda-add-block-btn" @click="openCreateBlock()"
+          ><Plus class="h-4 w-4" /> Add Block</Button
+        >
+      </div>
     </div>
 
     <!-- Date Navigator & Lens Toggle -->
@@ -232,10 +269,10 @@ async function handleDeleteBlock(blockId: string): Promise<void> {
             >
               <ChevronLeft class="h-4 w-4" />
             </Button>
-            <label for="agenda-date-input" class="sr-only">Selected date</label>
             <input
               id="agenda-date-input"
               type="date"
+              aria-label="Selected date"
               :value="selectedDate"
               data-testid="agenda-date-input"
               class="h-8 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -309,17 +346,17 @@ async function handleDeleteBlock(blockId: string): Promise<void> {
       <Card class="lg:col-span-4">
         <CardContent class="grid grid-cols-3 gap-2 p-4">
           <div
-            v-for="metric in summaryCards"
-            :key="metric.key"
+            v-for="m in summaryCards"
+            :key="m.key"
             class="rounded-lg border border-border/70 bg-background/50 p-2.5"
           >
-            <div class="text-[11px] text-muted-foreground">{{ metric.label }}</div>
+            <div class="text-[11px] text-muted-foreground">{{ m.label }}</div>
             <div
               class="mt-0.5 text-base font-bold tabular-nums"
-              :class="metric.tone"
-              :data-testid="`agenda-summary-${metric.key}`"
+              :class="m.tone"
+              :data-testid="`agenda-summary-${m.key}`"
             >
-              {{ formatHoursMinutes(metric.minutes) }}
+              {{ formatHoursMinutes(m.minutes) }}
             </div>
           </div>
         </CardContent>
@@ -368,7 +405,6 @@ async function handleDeleteBlock(blockId: string): Promise<void> {
       </Card>
     </div>
 
-    <!-- Fail-Closed Empty-Day Banner -->
     <div
       v-if="dayBlocks.length === 0"
       data-testid="agenda-empty-day-banner"
@@ -399,19 +435,15 @@ async function handleDeleteBlock(blockId: string): Promise<void> {
           :disabled="stamping"
           data-testid="agenda-stamp-template-btn"
           @click="handleStampTemplate"
+          ><Wand2 class="h-3.5 w-3.5" /> Stamp {{ resolvedTemplate.template.name }}</Button
         >
-          <Wand2 class="h-3.5 w-3.5" />
-          Stamp {{ resolvedTemplate.template.name }}
-        </Button>
         <Button
           size="sm"
           variant="outline"
           data-testid="agenda-empty-add-block-btn"
           @click="openCreateBlock()"
+          ><Plus class="h-3.5 w-3.5" /> Add Block</Button
         >
-          <Plus class="h-3.5 w-3.5" />
-          Add Block
-        </Button>
       </div>
     </div>
 
@@ -452,7 +484,8 @@ async function handleDeleteBlock(blockId: string): Promise<void> {
         >
           <div class="flex flex-wrap items-center gap-2 min-w-0">
             <span class="font-mono text-xs font-medium text-muted-foreground tabular-nums">
-              {{ formatClock(entry.startMinute) }} – {{ formatClock(entry.endMinute) }}
+              {{ formatClockMinute(entry.startMinute, settingsStore.use24HourClock) }} –
+              {{ formatClockMinute(entry.endMinute, settingsStore.use24HourClock) }}
             </span>
             <Badge variant="outline" class="text-[11px] tabular-nums">
               Open · {{ formatHoursMinutes(entry.endMinute - entry.startMinute) }}
@@ -489,5 +522,6 @@ async function handleDeleteBlock(blockId: string): Promise<void> {
       :initial-range="blockForm.range"
       :existing-blocks="dayBlocks"
     />
+    <PlanDraftDialog v-model:open="planDialog.open" :date="selectedDate" :mode="planDialog.mode" />
   </div>
 </template>

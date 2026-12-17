@@ -538,4 +538,29 @@ describe('DonutClockView & DashboardView (Slice 3.3)', () => {
     expect(Number(wrapper.find('.sun-disc').attributes('cy'))).toBeLessThan(0);
     expect(Number(wrapper.find('.moon').attributes('cy'))).toBeGreaterThan(0);
   });
+
+  it('clears the selected day with 2-click confirm and restores the empty-day Stamp banner', async () => {
+    const templates = useTemplatesStore();
+    const schedule = useScheduleStore();
+    await templates.createStarterSet('2026-06-01T00:00:00.000Z');
+    schedule.setSelectedDate('2026-06-10'); // Wednesday -> Standard Workday
+    await schedule.stampTemplateForDate('2026-06-10', '2026-06-10T07:00:00.000Z');
+
+    const wrapper = trackMount(mount(DonutClockView, { attachTo: document.body }));
+    expect(wrapper.find('[data-testid="empty-day-banner"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="clock-clear-day-btn"]').text()).toContain('Clear Day');
+
+    // First click arms confirmation; blocks remain intact
+    await wrapper.find('[data-testid="clock-clear-day-btn"]').trigger('click');
+    expect(wrapper.find('[data-testid="clock-clear-day-btn"]').text()).toContain('Confirm Clear');
+    expect(schedule.blocksForDate('2026-06-10').length).toBeGreaterThan(0);
+
+    // Second click clears all blocks and restores the empty-day banner
+    await wrapper.find('[data-testid="clock-clear-day-btn"]').trigger('click');
+    await vi.waitFor(() => {
+      expect(wrapper.find('[data-testid="empty-day-banner"]').exists()).toBe(true);
+    });
+    expect(schedule.blocksForDate('2026-06-10')).toHaveLength(0);
+    expect(wrapper.find('[data-testid="stamp-template-btn"]').exists()).toBe(true);
+  });
 });

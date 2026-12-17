@@ -20,6 +20,7 @@ import {
   type Project,
   type ResolvedComparisonRing,
   type ResolvedDayTemplate,
+  type StatLevels,
   type StatVector,
   type Strictness,
   type Task,
@@ -52,6 +53,21 @@ export interface UpdateTimeBlockPatch {
   taskId?: string | null;
   projectId?: string | null;
   statProfile?: StatVector;
+}
+
+export interface DailyLogPatch {
+  templateId?: string | null;
+  isTemplateOverride?: boolean;
+  morningStats?: Partial<StatLevels>;
+  morningCheckedIn?: boolean;
+  eveningReconciled?: boolean;
+  endingStats?: Partial<StatLevels> | null;
+  morningPlanSnapshot?: TimeBlock[] | null;
+}
+
+export interface TimeBlockBatchInput {
+  create?: readonly CreateTimeBlockInput[];
+  deleteIds?: readonly string[];
 }
 
 export function formatLocalIsoDate(date: Date = new Date()): string {
@@ -438,44 +454,147 @@ export const useScheduleStore = defineStore('schedule', () => {
     );
   }
 
-  async function saveMorningPlanSnapshot(
+  function cloneSnapshotBlocks(blocks: readonly TimeBlock[] | null): TimeBlock[] | null {
+    if (blocks === null) return null;
+    return blocks.map((b) => ({ ...b, statProfile: createStatVector(b.statProfile) }));
+  }
+
+  async function upsertDailyLogPatch(
     dateStr: string,
+    patch: DailyLogPatch,
     nowIso: string = new Date().toISOString(),
   ): Promise<DailyLog> {
     getWeekdayForIsoDate(dateStr);
 
-    const snapshot: TimeBlock[] = blocksForDate(dateStr).map((block) => ({
-      ...block,
-      statProfile: { ...block.statProfile },
-    }));
-
     const existing = await findExistingDailyLog(dateStr);
-    const nextLog: DailyLog = existing
-      ? {
-          ...existing,
-          morningPlanSnapshot: snapshot,
-          updatedAt: nowIso,
-          deletedAt: null,
-        }
-      : {
-          id: `daily-${dateStr}`,
-          date: dateStr,
-          templateId: null,
-          isTemplateOverride: false,
-          morningStats: createStatLevels(100),
-          morningCheckedIn: false,
-          eveningReconciled: false,
-          endingStats: null,
-          morningPlanSnapshot: snapshot,
-          updatedAt: nowIso,
-          deletedAt: null,
-        };
+    const nextLog: DailyLog = {
+      id: existing?.id ?? `daily-${dateStr}`,
+      date: dateStr,
+      templateId:
+        patch.templateId !== undefined
+          ? normalizeOptionalId(patch.templateId)
+          : (existing?.templateId ?? null),
+      isTemplateOverride: patch.isTemplateOverride ?? existing?.isTemplateOverride ?? false,
+      morningStats: createStatLevels(patch.morningStats ?? existing?.morningStats ?? 100),
+      morningCheckedIn: patch.morningCheckedIn ?? existing?.morningCheckedIn ?? false,
+      eveningReconciled: patch.eveningReconciled ?? existing?.eveningReconciled ?? false,
+      endingStats:
+        patch.endingStats !== undefined
+          ? patch.endingStats !== null
+            ? createStatLevels(patch.endingStats)
+            : null
+          : existing?.endingStats
+            ? createStatLevels(existing.endingStats)
+            : null,
+      morningPlanSnapshot:
+        patch.morningPlanSnapshot !== undefined
+          ? cloneSnapshotBlocks(patch.morningPlanSnapshot)
+          : cloneSnapshotBlocks(existing?.morningPlanSnapshot ?? null),
+      updatedAt: nowIso,
+      deletedAt: null,
+    };
 
     await saveLocalRecord('dailyLogs', nextLog, activeDb);
     upsertDailyLogInMemory(nextLog);
     await notifySync();
 
     return nextLog;
+  }
+
+  async function applyBlockBatch(
+    batch: TimeBlockBatchInput,
+    nowIso: string = new Date().toISOString(),
+  ): Promise<TimeBlock[]> {
+    const deleteIds = batch.deleteIds ?? [];
+    const createInputs = batch.create ?? [];
+
+    // Validate all inputs upfront before mutating IndexedDB so a bad record never leaves orphan tombstones.
+    const preparedBlocks: TimeBlock[] = createInputs.map((input) => {
+      getWeekdayForIsoDate(input.date);
+      const trimmedLabel = input.label.trim();
+      if (!trimmedLabel) {
+        throw new Error('TimeBlock label is required.');
+      }
+      assertValidSpan(input.startMinute, input.endMinute);
+
+      return {
+        id: generateUuid(),
+        date: input.date,
+        label: trimmedLabel,
+        role: input.role,
+        strictness: input.strictness,
+        startMinute: input.startMinute,
+        endMinute: input.endMinute,
+        status: input.status ?? 'planned',
+        taskId: normalizeOptionalId(input.taskId),
+        projectId: normalizeOptionalId(input.projectId),
+        statProfile: createStatVector(input.statProfile),
+        updatedAt: nowIso,
+        deletedAt: null,
+      };
+    });
+
+    const deletedSet = new Set<string>();
+    for (const id of deleteIds) {
+      await tombstoneLocalRecord('timeBlocks', id, nowIso, activeDb);
+      deletedSet.add(id);
+    }
+
+    for (const block of preparedBlocks) {
+      await saveLocalRecord('timeBlocks', block, activeDb);
+    }
+
+    timeBlocks.value = sortTimeBlocks([
+      ...timeBlocks.value.filter((block) => !deletedSet.has(block.id)),
+      ...preparedBlocks,
+    ]);
+
+    await notifySync();
+    return preparedBlocks;
+  }
+
+  async function saveMorningPlanSnapshot(
+    dateStr: string,
+    nowIso: string = new Date().toISOString(),
+  ): Promise<DailyLog> {
+    return upsertDailyLogPatch(dateStr, { morningPlanSnapshot: blocksForDate(dateStr) }, nowIso);
+  }
+
+  async function clearDay(
+    dateStr: string,
+    nowIso: string = new Date().toISOString(),
+  ): Promise<number> {
+    getWeekdayForIsoDate(dateStr);
+
+    const existingBlocks = await activeDb.timeBlocks.where('date').equals(dateStr).toArray();
+    const tombstonedIds = new Set<string>();
+    for (const block of existingBlocks) {
+      if (block.deletedAt === null) {
+        await tombstoneLocalRecord('timeBlocks', block.id, nowIso, activeDb);
+        tombstonedIds.add(block.id);
+      }
+    }
+
+    timeBlocks.value = timeBlocks.value.filter((block) => !tombstonedIds.has(block.id));
+
+    const existingLog = await findExistingDailyLog(dateStr);
+    if (existingLog) {
+      const resetLog: DailyLog = {
+        ...existingLog,
+        morningStats: createStatLevels(existingLog.morningStats),
+        morningCheckedIn: false,
+        eveningReconciled: false,
+        endingStats: null,
+        morningPlanSnapshot: null,
+        updatedAt: nowIso,
+        deletedAt: null,
+      };
+      await saveLocalRecord('dailyLogs', resetLog, activeDb);
+      upsertDailyLogInMemory(resetLog);
+    }
+
+    await notifySync();
+    return tombstonedIds.size;
   }
 
   return {
@@ -505,6 +624,9 @@ export const useScheduleStore = defineStore('schedule', () => {
     setBlockStatus,
     deleteBlock,
     swapBlockWithTask,
+    upsertDailyLogPatch,
+    applyBlockBatch,
     saveMorningPlanSnapshot,
+    clearDay,
   };
 });
