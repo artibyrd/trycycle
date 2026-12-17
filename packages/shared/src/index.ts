@@ -17,7 +17,9 @@ export * from './schedule/rings';
 // Task prerequisite DAG & recurring eligibility
 export * from './tasks/dag';
 
-// 5-stat RPG fatigue simulation & dual-force ranker
+// 5-stat RPG fatigue simulation, dual-force ranker, planner & analytics
 export * from './fatigue/config';
 export * from './fatigue/simulator';
 export * from './fatigue/ranker';
+export * from './fatigue/planner';
+export * from './fatigue/analytics';
