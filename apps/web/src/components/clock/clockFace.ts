@@ -1,8 +1,38 @@
 import * as d3 from 'd3';
-import { minuteToRadians, type ColorSwatch } from '@trycycle/shared';
+import {
+  blockToContinuousArc,
+  minuteToRadians,
+  pointToMinute,
+  type ColorSwatch,
+  type ContinuousArcGeometry,
+} from '@trycycle/shared';
 import { formatClockMinute } from '@/utils/timeFormat';
 
 export { formatClockMinute };
+
+/**
+ * Rotates the 24-hour solar watch face by 180° (π rad) so high noon (12:00 / 12p) sits at top,
+ * sunset (18:00 / 6p) on the right, midnight (00:00 / 12a) at bottom, and sunrise (06:00 / 6a) on the left.
+ */
+export const SOLAR_CLOCK_OFFSET_RAD = Math.PI;
+
+export function solarMinuteToRadians(minute: number): number {
+  return (minuteToRadians(minute) + SOLAR_CLOCK_OFFSET_RAD) % (Math.PI * 2);
+}
+
+export function solarBlockArc(startMinute: number, endMinute: number): ContinuousArcGeometry {
+  const base = blockToContinuousArc(startMinute, endMinute);
+  return {
+    ...base,
+    startAngle: base.startAngle + SOLAR_CLOCK_OFFSET_RAD,
+    endAngle: base.endAngle + SOLAR_CLOCK_OFFSET_RAD,
+    midAngle: base.midAngle + SOLAR_CLOCK_OFFSET_RAD,
+  };
+}
+
+export function solarPointToMinute(x: number, y: number, step = 15): number {
+  return pointToMinute(-x, -y, step);
+}
 
 export type SvgGroupSelection = d3.Selection<SVGGElement, unknown, null, undefined>;
 type SvgElementSelection = d3.Selection<SVGElement, unknown, null, undefined>;
@@ -139,6 +169,7 @@ export function appendClockDefs(
   const { idPrefix, blockedSwatch } = options;
   const defs = svg.append('defs');
 
+  // Night sky gradient (bottom half: twilight horizon at top -> deep midnight at bottom)
   const nightGrad = applySvgAttrs(defs.append('linearGradient'), {
     id: `${idPrefix}-night-sky`,
     x1: '0%',
@@ -147,12 +178,13 @@ export function appendClockDefs(
     y2: '100%',
   });
   appendGradientStops(nightGrad as unknown as SvgElementSelection, [
-    ['0%', 'hsl(230, 55%, 7%)'],
-    ['45%', 'hsl(228, 50%, 11%)'],
-    ['80%', 'hsl(224, 44%, 15%)'],
-    ['100%', 'hsl(215, 38%, 22%)'],
+    ['0%', 'hsl(216, 40%, 22%)'],
+    ['25%', 'hsl(224, 44%, 15%)'],
+    ['60%', 'hsl(228, 50%, 10%)'],
+    ['100%', 'hsl(230, 56%, 7%)'],
   ]);
 
+  // Day sky gradient (top half: deep zenith blue at top -> warm golden horizon at bottom)
   const dayGrad = applySvgAttrs(defs.append('linearGradient'), {
     id: `${idPrefix}-day-sky`,
     x1: '0%',
@@ -161,11 +193,11 @@ export function appendClockDefs(
     y2: '100%',
   });
   appendGradientStops(dayGrad as unknown as SvgElementSelection, [
-    ['0%', 'hsl(35, 76%, 56%)'],
-    ['18%', 'hsl(44, 62%, 64%)'],
-    ['40%', 'hsl(202, 66%, 54%)'],
-    ['75%', 'hsl(212, 68%, 48%)'],
-    ['100%', 'hsl(218, 64%, 40%)'],
+    ['0%', 'hsl(216, 66%, 42%)'],
+    ['32%', 'hsl(209, 68%, 50%)'],
+    ['66%', 'hsl(200, 66%, 56%)'],
+    ['86%', 'hsl(44, 62%, 64%)'],
+    ['100%', 'hsl(35, 76%, 56%)'],
   ]);
 
   const depthGrad = applySvgAttrs(defs.append('radialGradient'), {
@@ -205,13 +237,14 @@ export function appendClockDefs(
 }
 
 /**
- * Renders the central 24-hour watch-style SunCalc day/night sky face:
- * midnight (00:00) at top, noon (12:00) at bottom, with sunrise/sunset rotating the horizon.
+ * Renders the central 24-hour solar watch-style SunCalc day/night sky face:
+ * high noon (12:00 / 12p) at top, sunset (18:00 / 6p) on right,
+ * midnight (00:00 / 12a) at bottom, and sunrise (06:00 / 6a) on left.
  */
 export function drawClockFace(g: SvgGroupSelection, options: ClockFaceOptions): void {
   const { idPrefix, radius, use24HourClock } = options;
-  const sunriseAngle = minuteToRadians(normalizeHour(options.sunriseHour) * 60);
-  const sunsetAngle = minuteToRadians(normalizeHour(options.sunsetHour) * 60);
+  const sunriseAngle = solarMinuteToRadians(normalizeHour(options.sunriseHour) * 60);
+  const sunsetAngle = solarMinuteToRadians(normalizeHour(options.sunsetHour) * 60);
   const dayEndAngle = sunsetAngle >= sunriseAngle ? sunsetAngle : sunsetAngle + Math.PI * 2;
   const nightEndAngle = sunriseAngle >= sunsetAngle ? sunriseAngle : sunriseAngle + Math.PI * 2;
 
@@ -383,8 +416,8 @@ export function drawClockFace(g: SvgGroupSelection, options: ClockFaceOptions): 
     .data(Array.from({ length: 12 }, (_, idx) => idx * 2))
     .join('text')
     .attr('class', 'clock-hour-label')
-    .attr('x', (h) => clockAngleToCartesian(minuteToRadians(h * 60), labelRadius).x)
-    .attr('y', (h) => clockAngleToCartesian(minuteToRadians(h * 60), labelRadius).y)
+    .attr('x', (h) => clockAngleToCartesian(solarMinuteToRadians(h * 60), labelRadius).x)
+    .attr('y', (h) => clockAngleToCartesian(solarMinuteToRadians(h * 60), labelRadius).y)
     .attr('text-anchor', 'middle')
     .attr('dominant-baseline', 'central')
     .attr('fill', (h) =>
@@ -404,7 +437,7 @@ export function drawHourTicks(g: SvgGroupSelection, radius: number, use24HourClo
   const ticksGroup = g.append('g').attr('class', 'clock-hour-ticks');
 
   for (let h = 0; h < 24; h++) {
-    const angle = minuteToRadians(h * 60);
+    const angle = solarMinuteToRadians(h * 60);
     const isCardinal = cardinalHours.has(h);
     const start = clockAngleToCartesian(angle, radius + 1.5);
     const end = clockAngleToCartesian(angle, radius + (isCardinal ? 7.5 : 4.5));
@@ -432,7 +465,7 @@ export function drawCurrentTimeHand(
   use24HourClock: boolean,
 ): void {
   const minutes = currentTime.getHours() * 60 + currentTime.getMinutes();
-  const tip = clockAngleToCartesian(minuteToRadians(minutes), outerExtent);
+  const tip = clockAngleToCartesian(solarMinuteToRadians(minutes), outerExtent);
   const handGroup = applySvgAttrs(g.append('g'), {
     class: 'clock-time-hand',
     'data-testid': 'clock-time-hand',

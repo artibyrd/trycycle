@@ -1,12 +1,10 @@
 import { onMounted, onUnmounted, ref, watch, type Ref } from 'vue';
 import * as d3 from 'd3';
 import {
-  blockToContinuousArc,
   computeClampedMove,
   computeClampedResize,
   durationMinutes,
   findOpenGaps,
-  pointToMinute,
   resolveBlockVisualStyle,
   type DonutLens,
   type MusclePalette,
@@ -25,6 +23,8 @@ import {
   drawRingTrack,
   formatClockMinute,
   makeArcGen,
+  solarBlockArc,
+  solarPointToMinute,
   type RingLayout,
   type SvgGroupSelection,
 } from './clockFace';
@@ -165,14 +165,14 @@ export function useDonutClock(options: UseDonutClockOptions) {
       drag.mode === 'move'
         ? computeClampedMove(
             drag.block,
-            drag.block.startMinute + (pointToMinute(pt.x, pt.y, 1) - drag.initialMinute),
+            drag.block.startMinute + (solarPointToMinute(pt.x, pt.y, 1) - drag.initialMinute),
             options.blocks.value,
             15,
           )
         : computeClampedResize(
             drag.block,
             drag.mode === 'resize-start' ? 'start' : 'end',
-            pointToMinute(pt.x, pt.y, 15),
+            solarPointToMinute(pt.x, pt.y, 15),
             options.blocks.value,
             15,
             15,
@@ -215,7 +215,7 @@ export function useDonutClock(options: UseDonutClockOptions) {
       captureTarget,
       startX: event.clientX,
       startY: event.clientY,
-      initialMinute: pt ? pointToMinute(pt.x, pt.y, 1) : block.startMinute,
+      initialMinute: pt ? solarPointToMinute(pt.x, pt.y, 1) : block.startMinute,
       activated: false,
       preview: {
         blockId: block.id,
@@ -254,7 +254,7 @@ export function useDonutClock(options: UseDonutClockOptions) {
 
       const arcGen = makeArcGen(innerR, outerR, 0.008, 2.5);
       for (const block of ring.blocks) {
-        const geom = blockToContinuousArc(block.startMinute, block.endMinute);
+        const geom = solarBlockArc(block.startMinute, block.endMinute);
         if (geom.durationMinutes <= 0) continue;
         const style = resolveBlockVisualStyle(block, options.palette.value, options.lens.value);
 
@@ -316,7 +316,7 @@ export function useDonutClock(options: UseDonutClockOptions) {
 
     const gapArcGen = makeArcGen(innerR + 2, outerR - 2, 0.01, 3);
     for (const gap of findOpenGaps(options.blocks.value, 15)) {
-      const geom = blockToContinuousArc(gap.startMinute, gap.endMinute);
+      const geom = solarBlockArc(gap.startMinute, gap.endMinute);
       if (geom.durationMinutes <= 0) continue;
       const dur = durationMinutes(gap.startMinute, gap.endMinute);
 
@@ -357,7 +357,7 @@ export function useDonutClock(options: UseDonutClockOptions) {
       const isDragging = dragPreview.value?.blockId === block.id;
       const effStart = isDragging ? dragPreview.value!.startMinute : block.startMinute;
       const effEnd = isDragging ? dragPreview.value!.endMinute : block.endMinute;
-      const geom = blockToContinuousArc(effStart, effEnd);
+      const geom = solarBlockArc(effStart, effEnd);
       if (geom.durationMinutes <= 0) continue;
 
       const style = resolveBlockVisualStyle(block, options.palette.value, options.lens.value);

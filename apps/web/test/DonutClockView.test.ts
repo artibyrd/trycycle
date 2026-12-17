@@ -466,7 +466,9 @@ describe('DonutClockView & DashboardView (Slice 3.3)', () => {
     if (closeBtn.exists()) await closeBtn.trigger('click');
     await flushPromises();
 
-    // 2. Clamped pointer drag (>5px): drag 06:00..07:00 onto 09:00 neighbor (clientX:325, clientY:325 -> 135 deg = 09:00) -> clamps at 08:00..09:00
+    // 2. Clamped pointer drag (>5px) under Noon-at-Top solar orientation:
+    // 06:00 sits on the left (clientX:120, clientY:240); dragging clockwise toward 09:00 upper-left
+    // (clientX:155, clientY:155 -> 315 deg from top = 09:00) clamps against the 09:00 neighbor at 08:00..09:00.
     const svgForDrag = wrapper.find('[data-testid="donut-clock-svg"]').element as SVGSVGElement;
     vi.spyOn(svgForDrag, 'getBoundingClientRect').mockImplementation(mockRect);
 
@@ -476,18 +478,18 @@ describe('DonutClockView & DashboardView (Slice 3.3)', () => {
         bubbles: true,
         button: 0,
         pointerId: 2,
-        clientX: 360,
+        clientX: 120,
         clientY: 240,
       }),
     );
     window.dispatchEvent(
-      new PointerEvent('pointermove', { pointerId: 2, clientX: 325, clientY: 325 }),
+      new PointerEvent('pointermove', { pointerId: 2, clientX: 155, clientY: 155 }),
     );
     await flushPromises();
     expect(wrapper.find('[data-testid="clock-drag-readout"]').text()).toContain('Clamped');
 
     window.dispatchEvent(
-      new PointerEvent('pointerup', { pointerId: 2, clientX: 325, clientY: 325 }),
+      new PointerEvent('pointerup', { pointerId: 2, clientX: 155, clientY: 155 }),
     );
     await vi.waitFor(async () => {
       const updated = await database.timeBlocks.get(focusBlock.id);
@@ -521,5 +523,19 @@ describe('DonutClockView & DashboardView (Slice 3.3)', () => {
     expect(labels12).toContain('12a');
     expect(labels12).toContain('6p');
     expect(labels12).toContain('2p');
+
+    // Verify solar orientation: Noon (12p) & Sun sit at top (y < 0), Midnight (12a) & Moon at bottom (y > 0),
+    // Sunrise (6a) on left (x < 0), and Sunset (6p) on right (x > 0).
+    const labelPos = new Map(
+      wrapper
+        .findAll('.clock-hour-label')
+        .map((el) => [el.text(), { x: Number(el.attributes('x')), y: Number(el.attributes('y')) }]),
+    );
+    expect(labelPos.get('12p')!.y).toBeLessThan(0);
+    expect(labelPos.get('12a')!.y).toBeGreaterThan(0);
+    expect(labelPos.get('6a')!.x).toBeLessThan(0);
+    expect(labelPos.get('6p')!.x).toBeGreaterThan(0);
+    expect(Number(wrapper.find('.sun-disc').attributes('cy'))).toBeLessThan(0);
+    expect(Number(wrapper.find('.moon').attributes('cy'))).toBeGreaterThan(0);
   });
 });
