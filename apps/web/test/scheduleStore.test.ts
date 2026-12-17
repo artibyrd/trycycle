@@ -231,4 +231,26 @@ describe('Schedule Store CRUD, GapSuggestionsPopover & Settings Coordinates (Sli
     });
     expect(wrapper.text()).toContain('Boulder');
   });
+
+  it('toggles 24-hour (military) vs 12-hour (AM/PM) time display in SettingsView', async () => {
+    const settings = useSettingsStore();
+    const wrapper = trackMount(mount(SettingsView, { attachTo: document.body }));
+
+    expect(settings.use24HourClock).toBe(true);
+    expect(wrapper.text()).toContain('Sunrise 06:00');
+    expect(wrapper.text()).toContain('Sunset 18:00');
+
+    await wrapper.find('[data-testid="time-format-12h"]').trigger('click');
+    await flushPromises();
+
+    expect(settings.use24HourClock).toBe(false);
+    expect(wrapper.text()).toContain('Sunrise 6:00 AM');
+    expect(wrapper.text()).toContain('Sunset 6:00 PM');
+
+    await wrapper.find('[data-testid="time-format-24h"]').trigger('click');
+    await flushPromises();
+
+    expect(settings.use24HourClock).toBe(true);
+    expect(wrapper.text()).toContain('Sunrise 06:00');
+  });
 });

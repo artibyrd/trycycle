@@ -1,5 +1,8 @@
 import * as d3 from 'd3';
-import { MINUTES_PER_DAY, minuteToRadians, type ColorSwatch } from '@trycycle/shared';
+import { minuteToRadians, type ColorSwatch } from '@trycycle/shared';
+import { formatClockMinute } from '@/utils/timeFormat';
+
+export { formatClockMinute };
 
 export type SvgGroupSelection = d3.Selection<SVGGElement, unknown, null, undefined>;
 type SvgElementSelection = d3.Selection<SVGElement, unknown, null, undefined>;
@@ -72,25 +75,27 @@ export function clockAngleToCartesian(angleRad: number, radius: number): { x: nu
 }
 
 /**
- * Computes concentric ring radii with dynamic thickness scaling for 0..3 outer comparison rings.
+ * Computes concentric ring radii filling the available SVG radius proportionally
+ * for 0..3 outer comparison rings without artificial pixel ceilings.
  */
 export function computeRingLayout(size: number, outerRingCount: number): RingLayout {
-  const maxRadius = size / 2 - 12;
-  const clockRadius = Math.max(52, Math.min(76, maxRadius * 0.31));
-  const clockGap = 10;
-  const ringGap = 5;
-  const available = Math.max(40, maxRadius - clockRadius - clockGap);
+  const maxRadius = Math.max(96, size / 2 - 14);
   const clampedOuter = Math.min(3, Math.max(0, outerRingCount));
+  const clockRatios = [0.57, 0.48, 0.42, 0.37] as const;
+  const clockRadius = Math.max(54, maxRadius * (clockRatios[clampedOuter] ?? 0.57));
+  const clockGap = Math.max(8, Math.round(maxRadius * 0.04));
+  const ringGap = Math.max(5, Math.round(maxRadius * 0.024));
+  const available = Math.max(44, maxRadius - clockRadius - clockGap);
 
   let innerRingWidth: number;
   let outerRingWidth: number;
   if (clampedOuter === 0) {
-    innerRingWidth = Math.max(30, Math.min(54, available * 0.48));
+    innerRingWidth = available;
     outerRingWidth = 0;
   } else {
-    const unit = (available - clampedOuter * ringGap) / (1.45 + clampedOuter * 0.82);
-    innerRingWidth = Math.max(24, Math.min(48, unit * 1.45));
-    outerRingWidth = Math.max(14, Math.min(28, unit * 0.82));
+    const unit = (available - clampedOuter * ringGap) / (1.45 + clampedOuter * 0.85);
+    innerRingWidth = Math.max(24, unit * 1.45);
+    outerRingWidth = Math.max(14, unit * 0.85);
   }
 
   const innerRingStart = clockRadius + clockGap;
@@ -105,29 +110,10 @@ export function computeRingLayout(size: number, outerRingCount: number): RingLay
   };
 }
 
-/**
- * Formats a minute of day [0..1440] in either 24-hour (HH:MM) or 12-hour (h:mm AM/PM) form.
- */
-export function formatClockMinute(minute: number, use24Hour: boolean): string {
-  const clamped = Math.max(0, Math.min(MINUTES_PER_DAY, Math.round(minute)));
-  if (use24Hour) {
-    if (clamped === MINUTES_PER_DAY) return '24:00';
-    return `${String(Math.floor(clamped / 60)).padStart(2, '0')}:${String(clamped % 60).padStart(2, '0')}`;
-  }
-  const normalized = clamped % MINUTES_PER_DAY;
-  const h = Math.floor(normalized / 60);
-  const m = normalized % 60;
-  const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
-  return `${h12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
-}
-
 function formatHourFaceLabel(hour: number, use24Hour: boolean): string {
   if (use24Hour) return String(hour);
-  if (hour === 0) return '12a';
-  if (hour === 6) return '6a';
-  if (hour === 12) return '12p';
-  if (hour === 18) return '6p';
-  return String(hour > 12 ? hour - 12 : hour);
+  const h12 = hour === 0 ? 12 : hour > 12 ? hour - 12 : hour;
+  return `${h12}${hour >= 12 ? 'p' : 'a'}`;
 }
 
 function normalizeHour(hour: number): number {
@@ -388,7 +374,9 @@ export function drawClockFace(g: SvgGroupSelection, options: ClockFaceOptions): 
     'stroke-width': 1.5,
   });
 
-  const labelRadius = radius - 13;
+  const labelRadius = radius - Math.max(14, Math.round(radius * 0.115));
+  const cardinalFont = `${Math.max(10, Math.min(14, Math.round(radius * 0.09)))}px`;
+  const regularFont = `${Math.max(9, Math.min(12, Math.round(radius * 0.075)))}px`;
   const cardinalHours = new Set([0, 6, 12, 18]);
   faceGroup
     .selectAll('.clock-hour-label')
@@ -402,7 +390,7 @@ export function drawClockFace(g: SvgGroupSelection, options: ClockFaceOptions): 
     .attr('fill', (h) =>
       cardinalHours.has(h) ? 'rgba(255, 255, 255, 0.94)' : 'rgba(255, 255, 255, 0.68)',
     )
-    .attr('font-size', (h) => (cardinalHours.has(h) ? '9.5px' : '8.5px'))
+    .attr('font-size', (h) => (cardinalHours.has(h) ? cardinalFont : regularFont))
     .attr('font-weight', (h) => (cardinalHours.has(h) ? '700' : '500'))
     .attr('pointer-events', 'none')
     .text((h) => formatHourFaceLabel(h, use24HourClock));

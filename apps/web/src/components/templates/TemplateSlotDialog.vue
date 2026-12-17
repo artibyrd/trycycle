@@ -17,7 +17,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { useProjectsStore } from '@/stores/projects';
+import { useSettingsStore } from '@/stores/settings';
 import { TemplateValidationError } from '@/stores/templates';
+import { formatClockMinute } from '@/utils/timeFormat';
 
 const props = withDefaults(
   defineProps<{
@@ -39,6 +41,7 @@ const emit = defineEmits<{
 }>();
 
 const projectsStore = useProjectsStore();
+const settingsStore = useSettingsStore();
 
 const ROLE_OPTIONS: ReadonlyArray<{ value: BlockRole; label: string; hint: string }> = [
   { value: 'blocked', label: 'Blocked', hint: 'Fixed obligation (work, appointments)' },
@@ -63,10 +66,7 @@ function normalizeOptionalId(id: string | null | undefined): string | null {
 }
 
 function formatClockTime(minute: number): string {
-  const clamped = Math.max(0, Math.min(MINUTES_PER_DAY, Math.round(minute)));
-  const h = Math.floor(clamped / 60);
-  const m = clamped % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  return formatClockMinute(minute, settingsStore.use24HourClock);
 }
 
 function formatDurationBadge(start: number, end: number): string {

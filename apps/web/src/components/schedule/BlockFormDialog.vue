@@ -17,6 +17,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { useProjectsStore } from '@/stores/projects';
 import { useScheduleStore } from '@/stores/schedule';
+import { useSettingsStore } from '@/stores/settings';
+import { formatClockMinute } from '@/utils/timeFormat';
 
 const props = withDefaults(
   defineProps<{
@@ -40,6 +42,7 @@ const emit = defineEmits<{
 
 const projectsStore = useProjectsStore();
 const scheduleStore = useScheduleStore();
+const settingsStore = useSettingsStore();
 
 const ROLE_OPTIONS: ReadonlyArray<{ value: BlockRole; label: string; hint: string }> = [
   { value: 'blocked', label: 'Blocked', hint: 'Fixed obligation (work, appointments)' },
@@ -48,25 +51,22 @@ const ROLE_OPTIONS: ReadonlyArray<{ value: BlockRole; label: string; hint: strin
   { value: 'rest', label: 'Rest', hint: 'Sleep, recovery, or downtime' },
 ];
 
-const START_OPTIONS: ReadonlyArray<{ value: number; label: string }> = Array.from(
-  { length: 96 },
-  (_, i) => {
-    const mins = i * 15;
-    return { value: mins, label: formatClockTime(mins) };
-  },
+const MINUTE_STEPS = Array.from({ length: 96 }, (_, i) => i * 15);
+
+const startOptions = computed(() =>
+  MINUTE_STEPS.map((mins) => ({
+    value: mins,
+    label: formatClockMinute(mins, settingsStore.use24HourClock),
+  })),
 );
 
-const END_OPTIONS: ReadonlyArray<{ value: number; label: string }> = [
-  ...START_OPTIONS,
-  { value: MINUTES_PER_DAY, label: '24:00' },
-];
-
-function formatClockTime(minute: number): string {
-  const clamped = Math.max(0, Math.min(MINUTES_PER_DAY, Math.round(minute)));
-  const h = Math.floor(clamped / 60);
-  const m = clamped % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-}
+const endOptions = computed(() => [
+  ...startOptions.value,
+  {
+    value: MINUTES_PER_DAY,
+    label: settingsStore.use24HourClock ? '24:00' : '12:00 AM (End of day)',
+  },
+]);
 
 function formatDurationBadge(start: number, end: number): string {
   const mins = durationMinutes(start, end);
@@ -353,7 +353,7 @@ async function handleSubmit(): Promise<void> {
               data-testid="block-start-select"
               class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <option v-for="opt in START_OPTIONS" :key="opt.value" :value="opt.value">
+              <option v-for="opt in startOptions" :key="opt.value" :value="opt.value">
                 Start {{ opt.label }}
               </option>
             </select>
@@ -366,7 +366,7 @@ async function handleSubmit(): Promise<void> {
               data-testid="block-end-select"
               class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <option v-for="opt in END_OPTIONS" :key="opt.value" :value="opt.value">
+              <option v-for="opt in endOptions" :key="opt.value" :value="opt.value">
                 End {{ opt.label }}
               </option>
             </select>

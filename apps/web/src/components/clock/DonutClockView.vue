@@ -364,7 +364,7 @@ function openBlockDialog(
         </div>
       </div>
 
-      <div class="relative mx-auto w-full max-w-[480px] aspect-square select-none">
+      <div class="relative mx-auto w-full max-w-[640px] aspect-square select-none">
         <div ref="chartContainerRef" data-testid="donut-svg-container" class="h-full w-full" />
         <div
           v-if="dragPreview"

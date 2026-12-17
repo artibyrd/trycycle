@@ -287,7 +287,7 @@ export function useDonutClock(options: UseDonutClockOptions) {
       applySvgAttrs(layer.append('circle'), {
         cx: pos.x,
         cy: pos.y,
-        r: 5.5,
+        r: 7,
         fill: '#0F172A',
         stroke: target.stroke,
         'stroke-width': 2,
@@ -422,7 +422,7 @@ export function useDonutClock(options: UseDonutClockOptions) {
 
     const rect = container.getBoundingClientRect();
     const minDim = Math.min(rect.width, rect.height);
-    const size = (currentViewSize = minDim >= 180 ? Math.round(minDim) : 480);
+    const size = (currentViewSize = minDim >= 180 ? Math.round(minDim) : 560);
 
     const root = d3.select(container);
     root.selectAll('svg').remove();

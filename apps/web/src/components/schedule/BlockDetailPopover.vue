@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import {
-  MINUTES_PER_DAY,
   MUSCLE_GROUPS,
   createStatLevels,
   durationMinutes,
@@ -27,6 +26,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { useProjectsStore } from '@/stores/projects';
 import { useScheduleStore } from '@/stores/schedule';
 import { useSettingsStore } from '@/stores/settings';
+import { formatClockMinute } from '@/utils/timeFormat';
 
 const props = defineProps<{
   open: boolean;
@@ -55,10 +55,7 @@ watch(
 );
 
 function formatClock(minute: number): string {
-  const clamped = Math.max(0, Math.min(MINUTES_PER_DAY, Math.round(minute)));
-  const h = Math.floor(clamped / 60);
-  const m = clamped % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  return formatClockMinute(minute, settingsStore.use24HourClock);
 }
 
 function formatDuration(start: number, end: number): string {

@@ -6,10 +6,12 @@ import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-uti
 import { createPinia, setActivePinia } from 'pinia';
 import { createStatVector } from '@trycycle/shared';
 import DonutClockView from '@/components/clock/DonutClockView.vue';
+import { computeRingLayout } from '@/components/clock/clockFace';
 import { TrycycleWebDB } from '@/db/dexie';
 import { createEmptyDeltaPayload, type SyncTransport } from '@/services/syncClient';
 import { useProjectsStore } from '@/stores/projects';
 import { useScheduleStore } from '@/stores/schedule';
+import { useSettingsStore } from '@/stores/settings';
 import { useSyncStore } from '@/stores/sync';
 import { useTemplatesStore } from '@/stores/templates';
 import DashboardView from '@/views/DashboardView.vue';
@@ -492,5 +494,32 @@ describe('DonutClockView & DashboardView (Slice 3.3)', () => {
       expect(updated?.startMinute).toBe(480);
       expect(updated?.endMinute).toBe(540);
     });
+  });
+
+  it('fills the SVG canvas radius proportionally across 0..3 rings and switches 24h vs 12h clock labels', async () => {
+    for (const outerCount of [0, 1, 2, 3]) {
+      const layout = computeRingLayout(600, outerCount);
+      const outermost =
+        outerCount === 0
+          ? layout.innerRingEnd
+          : layout.innerRingEnd + outerCount * (layout.ringGap + layout.outerRingWidth);
+      expect(outermost).toBeGreaterThanOrEqual(280);
+      expect(outermost).toBeLessThanOrEqual(290);
+    }
+
+    const settings = useSettingsStore();
+    const wrapper = trackMount(mount(DonutClockView, { attachTo: document.body }));
+
+    const labels24 = wrapper.findAll('.clock-hour-label').map((el) => el.text());
+    expect(labels24).toContain('0');
+    expect(labels24).toContain('18');
+
+    await settings.setUse24HourClock(false);
+    await flushPromises();
+
+    const labels12 = wrapper.findAll('.clock-hour-label').map((el) => el.text());
+    expect(labels12).toContain('12a');
+    expect(labels12).toContain('6p');
+    expect(labels12).toContain('2p');
   });
 });
