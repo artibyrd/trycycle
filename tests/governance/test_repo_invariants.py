@@ -32,6 +32,7 @@ UNSAFE_HTML_PATTERNS = (
     ("outerHTML", re.compile(r"\.outerHTML\b")),
     ("insertAdjacentHTML", re.compile(r"\binsertAdjacentHTML\s*\(")),
     ("document.write", re.compile(r"\bdocument\.write\s*\(")),
+    ("d3/DOM .html()", re.compile(r"\.html\s*\(")),
 )
 SHARED_IMPORT_RE = re.compile(
     r"""(?:import|export)\s+(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]"""
