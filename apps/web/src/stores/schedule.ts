@@ -560,6 +560,43 @@ export const useScheduleStore = defineStore('schedule', () => {
     return upsertDailyLogPatch(dateStr, { morningPlanSnapshot: blocksForDate(dateStr) }, nowIso);
   }
 
+  async function clearDay(
+    dateStr: string,
+    nowIso: string = new Date().toISOString(),
+  ): Promise<number> {
+    getWeekdayForIsoDate(dateStr);
+
+    const existingBlocks = await activeDb.timeBlocks.where('date').equals(dateStr).toArray();
+    const tombstonedIds = new Set<string>();
+    for (const block of existingBlocks) {
+      if (block.deletedAt === null) {
+        await tombstoneLocalRecord('timeBlocks', block.id, nowIso, activeDb);
+        tombstonedIds.add(block.id);
+      }
+    }
+
+    timeBlocks.value = timeBlocks.value.filter((block) => !tombstonedIds.has(block.id));
+
+    const existingLog = await findExistingDailyLog(dateStr);
+    if (existingLog) {
+      const resetLog: DailyLog = {
+        ...existingLog,
+        morningStats: createStatLevels(existingLog.morningStats),
+        morningCheckedIn: false,
+        eveningReconciled: false,
+        endingStats: null,
+        morningPlanSnapshot: null,
+        updatedAt: nowIso,
+        deletedAt: null,
+      };
+      await saveLocalRecord('dailyLogs', resetLog, activeDb);
+      upsertDailyLogInMemory(resetLog);
+    }
+
+    await notifySync();
+    return tombstonedIds.size;
+  }
+
   return {
     dailyLogs,
     timeBlocks,
@@ -590,5 +627,6 @@ export const useScheduleStore = defineStore('schedule', () => {
     upsertDailyLogPatch,
     applyBlockBatch,
     saveMorningPlanSnapshot,
+    clearDay,
   };
 });

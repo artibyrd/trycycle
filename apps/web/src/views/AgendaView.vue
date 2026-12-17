@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import {
   DEFAULT_FATIGUE_CONFIG,
   DONUT_LENSES,
@@ -19,6 +19,7 @@ import {
   Plus,
   RefreshCw,
   Sparkles,
+  Trash2,
   Wand2,
 } from 'lucide-vue-next';
 import AgendaRowCard from '@/components/agenda/AgendaRowCard.vue';
@@ -182,6 +183,26 @@ const openGapSuggestions = (gap: TimeInterval) => {
   activeGap.value = gap;
   gapPopoverOpen.value = true;
 };
+const confirmClearDay = ref(false);
+const clearingDay = ref(false);
+watch(selectedDate, () => (confirmClearDay.value = false));
+
+async function handleClearDay(): Promise<void> {
+  if (!confirmClearDay.value) {
+    confirmClearDay.value = true;
+    return;
+  }
+  clearingDay.value = true;
+  try {
+    await scheduleStore.clearDay(selectedDate.value);
+    detailOpen.value = false;
+    selectedBlockId.value = null;
+  } finally {
+    clearingDay.value = false;
+    confirmClearDay.value = false;
+  }
+}
+
 async function handleDeleteBlock(blockId: string): Promise<void> {
   if (selectedBlockId.value === blockId) {
     detailOpen.value = false;
@@ -214,6 +235,17 @@ async function handleDeleteBlock(blockId: string): Promise<void> {
           data-testid="agenda-resuggest-btn"
           @click="planDialog = { open: true, mode: 'replan' }"
           ><RefreshCw class="h-3.5 w-3.5" /> Re-Suggest</Button
+        >
+        <Button
+          v-if="dayBlocks.length > 0"
+          size="sm"
+          :variant="confirmClearDay ? 'destructive' : 'ghost'"
+          data-testid="agenda-clear-day-btn"
+          :disabled="clearingDay"
+          @click="handleClearDay"
+          @blur="confirmClearDay = false"
+          ><Trash2 class="h-3.5 w-3.5" />
+          {{ confirmClearDay ? 'Confirm Clear' : 'Clear Day' }}</Button
         >
         <Button size="sm" data-testid="agenda-add-block-btn" @click="openCreateBlock()"
           ><Plus class="h-4 w-4" /> Add Block</Button

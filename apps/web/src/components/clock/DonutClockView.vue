@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import {
   COMPARISON_RING_PRESETS,
   DONUT_LENSES,
@@ -23,6 +23,7 @@ import {
   Sparkles,
   Sun,
   Sunset,
+  Trash2,
 } from 'lucide-vue-next';
 import BlockDetailPopover from '@/components/schedule/BlockDetailPopover.vue';
 import BlockFormDialog from '@/components/schedule/BlockFormDialog.vue';
@@ -45,6 +46,13 @@ const chartContainerRef = ref<HTMLElement | null>(null);
 const activeComparisonPresets = ref<ComparisonRingPreset[]>([]);
 const snapshotSavedAt = ref<string | null>(null);
 const stamping = ref(false);
+const confirmClearDay = ref(false);
+const clearingDay = ref(false);
+
+watch(
+  () => scheduleStore.selectedDate,
+  () => (confirmClearDay.value = false),
+);
 
 const selectedBlockId = ref<string | null>(null);
 const detailOpen = ref(false);
@@ -166,6 +174,23 @@ async function handleSaveMorningPlan(): Promise<void> {
   snapshotSavedAt.value = scheduleStore.selectedDate;
 }
 
+async function handleClearDay(): Promise<void> {
+  if (!confirmClearDay.value) {
+    confirmClearDay.value = true;
+    return;
+  }
+  clearingDay.value = true;
+  try {
+    await scheduleStore.clearDay(scheduleStore.selectedDate);
+    snapshotSavedAt.value = null;
+    selectedBlockId.value = null;
+    detailOpen.value = false;
+  } finally {
+    clearingDay.value = false;
+    confirmClearDay.value = false;
+  }
+}
+
 function openBlockDialog(
   mode: 'create' | 'edit',
   block: TimeBlock | null = null,
@@ -248,6 +273,20 @@ function openBlockDialog(
                 ? 'Morning Plan Saved'
                 : 'Save Morning Plan'
             }}
+          </Button>
+          <Button
+            v-if="dayBlocks.length > 0"
+            type="button"
+            :variant="confirmClearDay ? 'destructive' : 'ghost'"
+            size="sm"
+            class="h-7 px-2.5 text-xs"
+            data-testid="clock-clear-day-btn"
+            :disabled="clearingDay"
+            @click="handleClearDay"
+            @blur="confirmClearDay = false"
+          >
+            <Trash2 class="h-3.5 w-3.5" />
+            {{ confirmClearDay ? 'Confirm Clear' : 'Clear Day' }}
           </Button>
           <Button
             type="button"

@@ -253,4 +253,50 @@ describe('Schedule Store CRUD, GapSuggestionsPopover & Settings Coordinates (Sli
     expect(settings.use24HourClock).toBe(true);
     expect(wrapper.text()).toContain('Sunrise 06:00');
   });
+
+  it('clears all blocks and resets daily log status for a single date via clearDay with tombstones', async () => {
+    const schedule = useScheduleStore();
+    const sync = useSyncStore();
+
+    const b1 = await schedule.createBlock(
+      {
+        date: '2026-06-10',
+        label: 'Wrong Template Job',
+        role: 'blocked',
+        strictness: 'fixed',
+        startMinute: 540,
+        endMinute: 1020,
+      },
+      '2026-06-10T07:00:00.000Z',
+    );
+    const otherDay = await schedule.createBlock(
+      {
+        date: '2026-06-11',
+        label: 'Keep Tomorrow',
+        role: 'routine',
+        strictness: 'fixed',
+        startMinute: 540,
+        endMinute: 600,
+      },
+      '2026-06-10T07:01:00.000Z',
+    );
+    await schedule.upsertDailyLogPatch(
+      '2026-06-10',
+      { morningCheckedIn: true, morningPlanSnapshot: [b1] },
+      '2026-06-10T07:02:00.000Z',
+    );
+
+    const clearedCount = await schedule.clearDay('2026-06-10', '2026-06-10T07:10:00.000Z');
+    expect(clearedCount).toBe(1);
+    expect(schedule.blocksForDate('2026-06-10')).toHaveLength(0);
+    expect(schedule.blocksForDate('2026-06-11').map((b) => b.id)).toEqual([otherDay.id]);
+
+    const log = schedule.getDailyLog('2026-06-10');
+    expect(log?.morningCheckedIn).toBe(false);
+    expect(log?.morningPlanSnapshot).toBeNull();
+
+    await sync.syncNow();
+    const pushedDeleted = pushedPayloads.flatMap((p) => p.timeBlocks).find((b) => b.id === b1.id);
+    expect(pushedDeleted?.deletedAt).toBe('2026-06-10T07:10:00.000Z');
+  });
 });
