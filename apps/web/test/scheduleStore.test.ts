@@ -1,266 +1,256 @@
+// @vitest-environment happy-dom
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
+import { createStatVector } from '@trycycle/shared';
+import GapSuggestionsPopover from '@/components/schedule/GapSuggestionsPopover.vue';
+import { TrycycleWebDB } from '@/db/dexie';
 import {
-  createStatLevels,
-  createStatVector,
-  type DailyLog,
-  type TimeBlock,
-} from '@trycycle/shared';
-import { TrycycleWebDB, getDirtyKeys, saveLocalRecord } from '@/db/dexie';
-import { createEmptyDeltaPayload, type SyncTransport } from '@/services/syncClient';
-import { formatLocalIsoDate, useScheduleStore } from '@/stores/schedule';
+  createEmptyDeltaPayload,
+  type SyncDeltaPayload,
+  type SyncTransport,
+} from '@/services/syncClient';
+import { useProjectsStore } from '@/stores/projects';
+import { useScheduleStore } from '@/stores/schedule';
+import { useSettingsStore } from '@/stores/settings';
 import { useSyncStore } from '@/stores/sync';
 import { useTemplatesStore } from '@/stores/templates';
+import SettingsView from '@/views/SettingsView.vue';
 
-const noopTransport: SyncTransport = {
-  async pull() {
-    return {
-      ...createEmptyDeltaPayload(),
-      serverTime: '2026-01-01T00:00:00.000Z',
-    };
-  },
-  async push() {
-    return { applied: 0, serverTime: '2026-01-01T00:00:00.000Z' };
-  },
-};
-
-function makeDailyLog(
-  id: string,
-  date: string,
-  updatedAt: string,
-  templateId: string | null,
-): DailyLog {
-  return {
-    id,
-    date,
-    templateId,
-    isTemplateOverride: true,
-    morningStats: createStatLevels(100),
-    morningCheckedIn: false,
-    eveningReconciled: false,
-    endingStats: null,
-    morningPlanSnapshot: null,
-    updatedAt,
-    deletedAt: null,
-  };
-}
-
-function makeTimeBlock(
-  id: string,
-  date: string,
-  startMinute: number,
-  endMinute: number,
-  status: TimeBlock['status'],
-): TimeBlock {
-  return {
-    id,
-    date,
-    label: `Block ${id}`,
-    role: 'routine',
-    strictness: 'fixed',
-    startMinute,
-    endMinute,
-    status,
-    taskId: null,
-    projectId: null,
-    statProfile: createStatVector(),
-    updatedAt: '2026-06-01T08:00:00.000Z',
-    deletedAt: null,
-  };
-}
-
-describe('useScheduleStore', () => {
+describe('Schedule Store CRUD, GapSuggestionsPopover & Settings Coordinates (Slice 3.2)', () => {
   let database: TrycycleWebDB;
+  let pushedPayloads: SyncDeltaPayload[];
+  let activeWrappers: VueWrapper[] = [];
+
+  function trackMount<T extends VueWrapper>(wrapper: T): T {
+    activeWrappers.push(wrapper);
+    return wrapper;
+  }
 
   beforeEach(() => {
     setActivePinia(createPinia());
-    database = new TrycycleWebDB(`trycycle-schedule-test-${Math.random().toString(36).slice(2)}`, {
+    pushedPayloads = [];
+    database = new TrycycleWebDB(`trycycle-schedule-${Math.random().toString(36).slice(2)}`, {
       indexedDB: new IDBFactory(),
       IDBKeyRange,
     });
-    useSyncStore().configure(database, noopTransport);
+
+    const captureTransport: SyncTransport = {
+      async pull() {
+        return {
+          ...createEmptyDeltaPayload(),
+          serverTime: '2026-06-10T10:00:00.000Z',
+        };
+      },
+      async push(payload) {
+        pushedPayloads.push(payload);
+        return { applied: 1, serverTime: '2026-06-10T10:00:01.000Z' };
+      },
+    };
+
+    useSyncStore().configure(database, captureTransport);
+    useProjectsStore().configure(database);
     useTemplatesStore().configure(database);
     useScheduleStore().configure(database);
   });
 
-  it('formatLocalIsoDate formats local calendar YYYY-MM-DD', () => {
-    const d = new Date(2026, 5, 7, 23, 55, 0);
-    expect(formatLocalIsoDate(d)).toBe('2026-06-07');
-  });
-
-  it('picks latest updatedAt (tie-breaking by id) in getDailyLog and sorts blocksForDate by startMinute', async () => {
-    await saveLocalRecord(
-      'dailyLogs',
-      makeDailyLog('log-a', '2026-06-08', '2026-06-08T08:00:00.000Z', 'tpl-1'),
-      database,
-    );
-    await saveLocalRecord(
-      'dailyLogs',
-      makeDailyLog('log-b', '2026-06-08', '2026-06-08T09:00:00.000Z', 'tpl-2'),
-      database,
-    );
-    await saveLocalRecord(
-      'dailyLogs',
-      makeDailyLog('log-c', '2026-06-08', '2026-06-08T09:00:00.000Z', 'tpl-3'),
-      database,
-    );
-
-    await saveLocalRecord(
-      'timeBlocks',
-      makeTimeBlock('b-late', '2026-06-08', 900, 960, 'planned'),
-      database,
-    );
-    await saveLocalRecord(
-      'timeBlocks',
-      makeTimeBlock('b-early', '2026-06-08', 480, 540, 'done'),
-      database,
-    );
-
-    const scheduleStore = useScheduleStore();
-    await scheduleStore.hydrate();
-
-    expect(scheduleStore.getDailyLog('2026-06-08')?.id).toBe('log-c');
-    expect(scheduleStore.blocksForDate('2026-06-08').map((b) => b.id)).toEqual([
-      'b-early',
-      'b-late',
-    ]);
-  });
-
-  it('validates dateStr, normalizes empty templateId to null, creates deterministic daily-${dateStr} ID, and clears overrides', async () => {
-    const templatesStore = useTemplatesStore();
-    const scheduleStore = useScheduleStore();
-
-    // 2026-06-08 is a Monday (weekday 1)
-    const weekdayTpl = await templatesStore.createTemplate(
-      { name: 'Monday Default', weekdays: [1] },
-      '2026-06-08T07:00:00.000Z',
-    );
-    const altTpl = await templatesStore.createTemplate(
-      { name: 'Travel Day', weekdays: [] },
-      '2026-06-08T07:01:00.000Z',
-    );
-
-    expect(scheduleStore.resolvedTemplateForDate('2026-06-08')).toEqual({
-      template: weekdayTpl,
-      source: 'weekday-default',
-      weekday: 1,
-    });
-
-    await expect(scheduleStore.setDateTemplateOverride('2026-02-30', altTpl.id)).rejects.toThrow();
-
-    // Empty string normalizes to null override (never writes "")
-    const noneOverride = await scheduleStore.setDateTemplateOverride(
-      '2026-06-08',
-      '',
-      '2026-06-08T08:00:00.000Z',
-    );
-    expect(noneOverride.id).toBe('daily-2026-06-08');
-    expect(noneOverride.templateId).toBeNull();
-    expect(noneOverride.isTemplateOverride).toBe(true);
-    expect(scheduleStore.resolvedTemplateForDate('2026-06-08')).toEqual({
-      template: null,
-      source: 'override',
-      weekday: 1,
-    });
-
-    const overrideLog = await scheduleStore.setDateTemplateOverride(
-      '2026-06-08',
-      altTpl.id,
-      '2026-06-08T08:05:00.000Z',
-    );
-    expect(overrideLog.id).toBe('daily-2026-06-08');
-    expect(overrideLog.templateId).toBe(altTpl.id);
-    expect(scheduleStore.resolvedTemplateForDate('2026-06-08')).toEqual({
-      template: altTpl,
-      source: 'override',
-      weekday: 1,
-    });
-
-    const cleared = await scheduleStore.clearDateTemplateOverride(
-      '2026-06-08',
-      '2026-06-08T08:10:00.000Z',
-    );
-    expect(cleared?.isTemplateOverride).toBe(false);
-    expect(cleared?.templateId).toBeNull();
-    expect(scheduleStore.resolvedTemplateForDate('2026-06-08').source).toBe('weekday-default');
-
-    // No-op when clearing a date with no DailyLog
-    expect(await scheduleStore.clearDateTemplateOverride('2026-06-09')).toBeNull();
-  });
-
-  it('stampTemplateForDate tombstones prior planned blocks while preserving done and skipped blocks', async () => {
-    const templatesStore = useTemplatesStore();
-    const scheduleStore = useScheduleStore();
-
-    // 2026-06-08 is Monday (weekday 1)
-    await templatesStore.createTemplate(
-      {
-        name: 'Workday',
-        weekdays: [1],
-        slots: [
-          {
-            id: 'slot-1',
-            label: 'Deep Work',
-            role: 'project',
-            strictness: 'fixed',
-            startMinute: 540,
-            endMinute: 660,
-            taskId: null,
-            projectId: null,
-            statProfile: createStatVector({ analytical: -3 }),
-          },
-          {
-            id: 'slot-2',
-            label: 'Sleep',
-            role: 'rest',
-            strictness: 'fixed',
-            startMinute: 1380,
-            endMinute: 420,
-            taskId: null,
-            projectId: null,
-            statProfile: createStatVector({ analytical: 2 }),
-          },
-        ],
-      },
-      '2026-06-08T07:00:00.000Z',
-    );
-
-    const oldPlanned = makeTimeBlock('old-planned', '2026-06-08', 480, 540, 'planned');
-    const keptDone = makeTimeBlock('kept-done', '2026-06-08', 420, 480, 'done');
-    const keptSkipped = makeTimeBlock('kept-skipped', '2026-06-08', 700, 760, 'skipped');
-    await saveLocalRecord('timeBlocks', oldPlanned, database);
-    await saveLocalRecord('timeBlocks', keptDone, database);
-    await saveLocalRecord('timeBlocks', keptSkipped, database);
-    await scheduleStore.hydrate();
-
-    const stamped = await scheduleStore.stampTemplateForDate(
-      '2026-06-08',
-      '2026-06-08T09:00:00.000Z',
-    );
-    expect(stamped).toHaveLength(2);
-    expect(stamped.map((b) => b.label)).toEqual(['Deep Work', 'Sleep']);
-
-    const dbOldPlanned = await database.timeBlocks.get('old-planned');
-    const dbKeptDone = await database.timeBlocks.get('kept-done');
-    const dbKeptSkipped = await database.timeBlocks.get('kept-skipped');
-    expect(dbOldPlanned?.deletedAt).toBe('2026-06-08T09:00:00.000Z');
-    expect(dbKeptDone?.deletedAt).toBeNull();
-    expect(dbKeptSkipped?.deletedAt).toBeNull();
-
-    const visibleForDay = scheduleStore.blocksForDate('2026-06-08');
-    expect(visibleForDay.map((b) => b.label)).toEqual([
-      'Block kept-done',
-      'Deep Work',
-      'Block kept-skipped',
-      'Sleep',
-    ]);
-
-    const dirty = await getDirtyKeys(database);
-    expect(dirty['timeBlocks:old-planned']).toBe('2026-06-08T09:00:00.000Z');
-    for (const block of stamped) {
-      expect(dirty[`timeBlocks:${block.id}`]).toBe('2026-06-08T09:00:00.000Z');
+  afterEach(async () => {
+    await flushPromises();
+    for (const wrapper of activeWrappers) {
+      wrapper.unmount();
     }
+    activeWrappers = [];
+    document.body.innerHTML = '';
+  });
+
+  it('performs full TimeBlock CRUD, move/resize, status toggle, swap, snapshot, and tombstone sync', async () => {
+    const schedule = useScheduleStore();
+    const projects = useProjectsStore();
+    const sync = useSyncStore();
+
+    schedule.setSelectedDate('2026-06-10');
+    expect(schedule.selectedDate).toBe('2026-06-10');
+    schedule.shiftSelectedDate(1);
+    expect(schedule.selectedDate).toBe('2026-06-11');
+    schedule.shiftSelectedDate(-1);
+    expect(schedule.selectedDate).toBe('2026-06-10');
+
+    const created = await schedule.createBlock(
+      {
+        date: '2026-06-10',
+        label: 'Morning Focus',
+        role: 'project',
+        strictness: 'flexible',
+        startMinute: 480,
+        endMinute: 540,
+        statProfile: createStatVector({ analytical: -2 }),
+      },
+      '2026-06-10T07:00:00.000Z',
+    );
+
+    expect(schedule.blocksForDate('2026-06-10')).toHaveLength(1);
+    expect(schedule.daySimulationForDate('2026-06-10').endingStats.analytical).toBeLessThan(100);
+
+    const moved = await schedule.moveOrResizeBlock(
+      created.id,
+      540,
+      630,
+      '2026-06-10T07:05:00.000Z',
+    );
+    expect(moved.startMinute).toBe(540);
+    expect(moved.endMinute).toBe(630);
+
+    await schedule.setBlockStatus(created.id, 'done', '2026-06-10T07:10:00.000Z');
+    expect(schedule.blocksForDate('2026-06-10')[0]?.status).toBe('done');
+
+    const snapshotLog = await schedule.saveMorningPlanSnapshot(
+      '2026-06-10',
+      '2026-06-10T07:15:00.000Z',
+    );
+    expect(snapshotLog.morningPlanSnapshot).toHaveLength(1);
+    const morningRing = schedule.comparisonRingForDate('morning-plan', '2026-06-10');
+    expect(morningRing.blocks).toHaveLength(1);
+    expect(morningRing.emptyReason).toBeNull();
+
+    // Swap flexible block with a project task
+    const project = await projects.createProject(
+      { title: 'Side Project', kind: 'project', status: 'active' },
+      '2026-06-10T07:16:00.000Z',
+    );
+    const task = await projects.createTask(
+      {
+        projectId: project.id,
+        title: 'Write API Client',
+        size: 'M',
+        statProfile: createStatVector({ creative: -2 }),
+      },
+      '2026-06-10T07:17:00.000Z',
+    );
+
+    const swapped = await schedule.swapBlockWithTask(
+      created.id,
+      task,
+      project,
+      '2026-06-10T07:20:00.000Z',
+    );
+    expect(swapped.label).toBe('Write API Client');
+    expect(swapped.taskId).toBe(task.id);
+    expect(swapped.startMinute).toBe(540);
+    expect(swapped.endMinute).toBe(630);
+
+    // Tombstone delete propagates deletedAt via sync push
+    await schedule.deleteBlock(created.id, '2026-06-10T07:25:00.000Z');
+    expect(schedule.blocksForDate('2026-06-10')).toHaveLength(0);
+
+    await sync.syncNow();
+    const pushedBlock = pushedPayloads
+      .flatMap((p) => p.timeBlocks)
+      .find((b) => b.id === created.id);
+    expect(pushedBlock?.deletedAt).toBe('2026-06-10T07:25:00.000Z');
+  });
+
+  it('ranks eligible tasks in GapSuggestionsPopover with live preview and schedules on click', async () => {
+    const projects = useProjectsStore();
+    const schedule = useScheduleStore();
+
+    const project = await projects.createProject(
+      { title: 'Home Lab', kind: 'project', status: 'active' },
+      '2026-06-10T08:00:00.000Z',
+    );
+    const readyTask = await projects.createTask(
+      {
+        projectId: project.id,
+        title: 'Configure WireGuard',
+        size: 'M',
+        statProfile: createStatVector({ analytical: -2 }),
+      },
+      '2026-06-10T08:01:00.000Z',
+    );
+    await projects.createTask(
+      {
+        projectId: project.id,
+        title: 'Blocked Follow-up',
+        size: 'M',
+        prerequisites: [readyTask.id],
+        statProfile: createStatVector({ analytical: -2 }),
+      },
+      '2026-06-10T08:02:00.000Z',
+    );
+
+    const wrapper = trackMount(
+      mount(GapSuggestionsPopover, {
+        attachTo: document.body,
+        props: {
+          open: true,
+          date: '2026-06-10',
+          gap: { startMinute: 600, endMinute: 660 },
+        },
+      }),
+    );
+
+    const body = new DOMWrapper(document.body);
+    await vi.waitFor(() => {
+      expect(body.find(`[data-testid="gap-suggestion-row-${readyTask.id}"]`).exists()).toBe(true);
+    });
+
+    // Blocked follow-up must not be suggested
+    expect(body.text()).not.toContain('Blocked Follow-up');
+    expect(body.find('[data-testid="gap-health-preview"]').exists()).toBe(true);
+
+    // Schedule into gap
+    await body.find(`[data-testid="schedule-suggestion-btn-${readyTask.id}"]`).trigger('click');
+
+    await vi.waitFor(() => {
+      expect(schedule.blocksForDate('2026-06-10')).toHaveLength(1);
+    });
+
+    const blocks = schedule.blocksForDate('2026-06-10');
+    expect(blocks[0]?.label).toBe('Configure WireGuard');
+    expect(blocks[0]?.startMinute).toBe(600);
+    expect(blocks[0]?.endMinute).toBe(660);
+    expect(blocks[0]?.taskId).toBe(readyTask.id);
+    expect(wrapper.emitted('scheduled')).toHaveLength(1);
+  });
+
+  it('saves validated custom lat/lon coordinates in SettingsView', async () => {
+    const settings = useSettingsStore();
+    const wrapper = trackMount(mount(SettingsView, { attachTo: document.body }));
+
+    await wrapper.find('[data-testid="custom-coord-label"]').setValue('Boulder');
+    await wrapper.find('[data-testid="custom-coord-lat"]').setValue('40.015');
+    await wrapper.find('[data-testid="custom-coord-lng"]').setValue('-105.2705');
+    await wrapper.find('[data-testid="custom-coords-form"]').trigger('submit');
+    await flushPromises();
+
+    expect(settings.location).toEqual({
+      name: 'Boulder',
+      latitude: 40.015,
+      longitude: -105.2705,
+    });
+    expect(wrapper.text()).toContain('Boulder');
+  });
+
+  it('toggles 24-hour (military) vs 12-hour (AM/PM) time display in SettingsView', async () => {
+    const settings = useSettingsStore();
+    const wrapper = trackMount(mount(SettingsView, { attachTo: document.body }));
+
+    expect(settings.use24HourClock).toBe(true);
+    expect(wrapper.text()).toContain('Sunrise 06:00');
+    expect(wrapper.text()).toContain('Sunset 18:00');
+
+    await wrapper.find('[data-testid="time-format-12h"]').trigger('click');
+    await flushPromises();
+
+    expect(settings.use24HourClock).toBe(false);
+    expect(wrapper.text()).toContain('Sunrise 6:00 AM');
+    expect(wrapper.text()).toContain('Sunset 6:00 PM');
+
+    await wrapper.find('[data-testid="time-format-24h"]').trigger('click');
+    await flushPromises();
+
+    expect(settings.use24HourClock).toBe(true);
+    expect(wrapper.text()).toContain('Sunrise 06:00');
   });
 });

@@ -9,6 +9,7 @@ import {
   type TimeInterval,
 } from '@trycycle/shared';
 import { useSettingsStore } from '@/stores/settings';
+import { formatClockMinute } from '@/utils/timeFormat';
 
 const props = withDefaults(
   defineProps<{
@@ -32,10 +33,7 @@ interface RenderedSegment {
 }
 
 function formatClockTime(minute: number): string {
-  const clamped = Math.max(0, Math.min(MINUTES_PER_DAY, Math.round(minute)));
-  const h = Math.floor(clamped / 60);
-  const m = clamped % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  return formatClockMinute(minute, settingsStore.use24HourClock);
 }
 
 function formatHoursSummary(totalMinutes: number): string {
@@ -196,7 +194,9 @@ const HOUR_MARKS = [0, 6, 12, 18, 24] as const;
       class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground"
     >
       <div class="flex items-center gap-3 font-mono">
-        <span v-for="hour in HOUR_MARKS" :key="hour"> {{ String(hour).padStart(2, '0') }}:00 </span>
+        <span v-for="hour in HOUR_MARKS" :key="hour">
+          {{ formatClockTime(hour * 60) }}
+        </span>
       </div>
       <div class="flex flex-wrap items-center gap-3">
         <span class="inline-flex items-center gap-1.5">

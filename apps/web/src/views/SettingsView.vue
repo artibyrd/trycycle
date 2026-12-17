@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { MUSCLE_PALETTES, PALETTE_IDS, type PaletteId } from '@trycycle/shared';
-import { MapPin, Palette, RefreshCw } from 'lucide-vue-next';
+import { Clock, MapPin, Palette, RefreshCw } from 'lucide-vue-next';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,6 +10,7 @@ import { useAuthStore } from '@/stores/auth';
 import { useSettingsStore } from '@/stores/settings';
 import { useSyncStore } from '@/stores/sync';
 import { getSunTimes } from '@/utils/sunTimes';
+import { formatFractionalHour } from '@/utils/timeFormat';
 
 const settingsStore = useSettingsStore();
 const authStore = useAuthStore();
@@ -17,6 +18,10 @@ const syncStore = useSyncStore();
 
 const cityQuery = ref('');
 const cityResults = ref<CityEntry[]>([]);
+const customLabel = ref('');
+const customLat = ref('');
+const customLng = ref('');
+const customCoordError = ref<string | null>(null);
 
 watch(cityQuery, async (q) => {
   if (!q.trim()) {
@@ -30,9 +35,7 @@ watch(cityQuery, async (q) => {
 const sunPreview = computed(() => getSunTimes(settingsStore.location, new Date()));
 
 function formatHour(hour: number): string {
-  const h = Math.floor(hour) % 24;
-  const m = Math.round((hour - Math.floor(hour)) * 60) % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  return formatFractionalHour(hour, settingsStore.use24HourClock);
 }
 
 async function selectCity(city: CityEntry): Promise<void> {
@@ -44,10 +47,38 @@ async function selectCity(city: CityEntry): Promise<void> {
   });
   cityQuery.value = '';
   cityResults.value = [];
+  customCoordError.value = null;
+}
+
+async function saveCustomCoordinates(): Promise<void> {
+  customCoordError.value = null;
+  const lat = Number(customLat.value);
+  const lng = Number(customLng.value);
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+    customCoordError.value = 'Latitude must be between -90 and 90.';
+    return;
+  }
+  if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+    customCoordError.value = 'Longitude must be between -180 and 180.';
+    return;
+  }
+  const name = customLabel.value.trim() || `Custom (${lat.toFixed(2)}, ${lng.toFixed(2)})`;
+  await settingsStore.setLocation({
+    name,
+    latitude: lat,
+    longitude: lng,
+  });
+  customLabel.value = '';
+  customLat.value = '';
+  customLng.value = '';
 }
 
 async function selectPalette(id: PaletteId): Promise<void> {
   await settingsStore.setPalette(id);
+}
+
+async function selectTimeFormat(use24Hour: boolean): Promise<void> {
+  await settingsStore.setUse24HourClock(use24Hour);
 }
 </script>
 
@@ -133,8 +164,12 @@ async function selectPalette(id: PaletteId): Promise<void> {
               <div class="font-medium">
                 {{
                   settingsStore.location
-                    ? `${settingsStore.location.name}, ${settingsStore.location.country ?? ''}`
-                    : 'Default (06:00 / 18:00)'
+                    ? settingsStore.location.country
+                      ? `${settingsStore.location.name}, ${settingsStore.location.country}`
+                      : settingsStore.location.name
+                    : settingsStore.use24HourClock
+                      ? 'Default (06:00 / 18:00)'
+                      : 'Default (6:00 AM / 6:00 PM)'
                 }}
               </div>
               <div class="text-xs text-muted-foreground">
@@ -176,9 +211,114 @@ async function selectPalette(id: PaletteId): Promise<void> {
               </span>
             </button>
           </div>
+
+          <form
+            class="pt-2 border-t border-border space-y-2"
+            data-testid="custom-coords-form"
+            @submit.prevent="saveCustomCoordinates"
+          >
+            <div class="text-xs font-medium text-muted-foreground">Or enter custom coordinates</div>
+            <div class="grid gap-2 sm:grid-cols-3">
+              <input
+                v-model="customLabel"
+                type="text"
+                placeholder="Label (optional)"
+                data-testid="custom-coord-label"
+                class="h-8 rounded-md border border-input bg-background px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+              <input
+                v-model="customLat"
+                type="number"
+                step="any"
+                min="-90"
+                max="90"
+                placeholder="Lat (-90..90)"
+                data-testid="custom-coord-lat"
+                required
+                class="h-8 rounded-md border border-input bg-background px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+              <input
+                v-model="customLng"
+                type="number"
+                step="any"
+                min="-180"
+                max="180"
+                placeholder="Lng (-180..180)"
+                data-testid="custom-coord-lng"
+                required
+                class="h-8 rounded-md border border-input bg-background px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+            </div>
+            <p v-if="customCoordError" class="text-xs text-destructive" role="alert">
+              {{ customCoordError }}
+            </p>
+            <Button type="submit" size="sm" variant="outline" data-testid="save-custom-coords-btn">
+              Save Coordinates
+            </Button>
+          </form>
         </CardContent>
       </Card>
     </div>
+
+    <Card>
+      <CardHeader>
+        <CardTitle class="flex items-center gap-2">
+          <Clock class="h-4 w-4 text-primary" />
+          Time Display Format
+        </CardTitle>
+        <CardDescription>
+          Choose between 24-hour (military) time and 12-hour AM/PM across the donut clock, agenda,
+          popovers, and templates.
+        </CardDescription>
+      </CardHeader>
+      <CardContent class="grid gap-3 sm:grid-cols-2">
+        <button
+          type="button"
+          data-testid="time-format-24h"
+          :aria-pressed="settingsStore.use24HourClock"
+          class="w-full text-left rounded-lg border p-3 transition-colors cursor-pointer"
+          :class="
+            settingsStore.use24HourClock
+              ? 'border-primary bg-primary/10'
+              : 'border-border hover:bg-accent/60'
+          "
+          @click="selectTimeFormat(true)"
+        >
+          <div class="flex items-center justify-between">
+            <span class="font-medium text-sm">24-Hour (Military Time)</span>
+            <Badge v-if="settingsStore.use24HourClock" variant="secondary" class="text-[10px]">
+              Active
+            </Badge>
+          </div>
+          <p class="text-xs text-muted-foreground mt-1 tabular-nums">
+            07:00 – 17:30 · 23:00 (00–24 clock face)
+          </p>
+        </button>
+
+        <button
+          type="button"
+          data-testid="time-format-12h"
+          :aria-pressed="!settingsStore.use24HourClock"
+          class="w-full text-left rounded-lg border p-3 transition-colors cursor-pointer"
+          :class="
+            !settingsStore.use24HourClock
+              ? 'border-primary bg-primary/10'
+              : 'border-border hover:bg-accent/60'
+          "
+          @click="selectTimeFormat(false)"
+        >
+          <div class="flex items-center justify-between">
+            <span class="font-medium text-sm">12-Hour (AM / PM)</span>
+            <Badge v-if="!settingsStore.use24HourClock" variant="secondary" class="text-[10px]">
+              Active
+            </Badge>
+          </div>
+          <p class="text-xs text-muted-foreground mt-1 tabular-nums">
+            7:00 AM – 5:30 PM · 11:00 PM (12a–12p clock face)
+          </p>
+        </button>
+      </CardContent>
+    </Card>
 
     <Card>
       <CardHeader>
