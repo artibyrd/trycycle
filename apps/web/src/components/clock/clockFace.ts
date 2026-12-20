@@ -245,7 +245,7 @@ export function appendClockDefs(
     width: 8,
     height: 8,
     fill: blockedSwatch.fill,
-    'fill-opacity': 0.82,
+    'fill-opacity': 1,
   });
   applySvgAttrs(hatch.append('line'), {
     x1: 0,

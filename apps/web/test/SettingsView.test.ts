@@ -384,16 +384,20 @@ describe('SettingsView Reorganization & Backup/Restore Flow', () => {
     expect(settingsStore.themeMode).toBe('solar');
   });
 
-  it('customizes individual muscle colors, persists to Dexie, and resets cleanly to active preset', async () => {
+  it('switches built-in presets via dropdown, customizes muscle colors, saves & deletes custom presets, and resets cleanly', async () => {
     const settingsStore = useSettingsStore();
     await settingsStore.hydrate();
 
     const wrapper = trackMount(mount(SettingsView, { attachTo: document.body }));
     await flushPromises();
 
+    const presetSelect = wrapper.find('[data-testid="palette-preset-select"]');
+    expect(presetSelect.exists()).toBe(true);
+    expect((presetSelect.element as HTMLSelectElement).value).toBe('preset:default');
     expect(wrapper.find('[data-testid="custom-palette-section"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="reset-custom-palette-btn"]').exists()).toBe(false);
 
+    // Pick a custom color -> enters unsaved custom state
     const analyticalInput = wrapper.find('[data-testid="custom-color-analytical"]');
     await analyticalInput.setValue('#ff551a');
     await analyticalInput.trigger('input');
@@ -407,33 +411,46 @@ describe('SettingsView Reorganization & Backup/Restore Flow', () => {
       expect(saved.customPaletteColors?.analytical).toBe('#FF551A');
     });
 
-    expect(settingsStore.hasCustomPaletteColors).toBe(true);
+    expect(settingsStore.isUnsavedCustomPalette).toBe(true);
     expect(settingsStore.activePalette.muscles.analytical.fill).toBe('#FF551A');
-    expect(wrapper.find('[data-testid="custom-palette-active-badge"]').exists()).toBe(true);
+    expect((presetSelect.element as HTMLSelectElement).value).toBe('custom:unsaved');
+    expect(wrapper.find('[data-testid="open-save-preset-btn"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="reset-custom-palette-btn"]').exists()).toBe(true);
 
-    // Resetting clears custom overrides and restores active preset
-    await wrapper.find('[data-testid="reset-custom-palette-btn"]').trigger('click');
-    await vi.waitFor(async () => {
-      const saved = await getMetaValue<{ customPaletteColors?: Record<string, string> | null }>(
-        USER_PREFERENCES_KEY,
-        {},
-        database,
-      );
-      expect(saved.customPaletteColors).toBeNull();
-    });
-    expect(settingsStore.hasCustomPaletteColors).toBe(false);
-    expect(wrapper.find('[data-testid="reset-custom-palette-btn"]').exists()).toBe(false);
+    // Save current colors as a named custom preset
+    await wrapper.find('[data-testid="open-save-preset-btn"]').trigger('click');
+    await wrapper.find('[data-testid="custom-preset-name-input"]').setValue('Velodrome Custom');
+    await wrapper.find('[data-testid="save-custom-preset-form"]').trigger('submit');
 
-    // Selecting a CVD preset after customizing also clears custom overrides
-    await analyticalInput.setValue('#14b8a6');
-    await analyticalInput.trigger('input');
     await vi.waitFor(() => {
-      expect(settingsStore.hasCustomPaletteColors).toBe(true);
+      expect(settingsStore.savedCustomPalettes).toHaveLength(1);
+      expect(settingsStore.activeCustomPaletteId).toBe(settingsStore.savedCustomPalettes[0]?.id);
     });
-    await wrapper.find('[data-testid="palette-preset-tritanopia"]').trigger('click');
+    expect(settingsStore.isUnsavedCustomPalette).toBe(false);
+    expect(wrapper.find('[data-testid="delete-saved-preset-btn"]').exists()).toBe(true);
+
+    // Switch to built-in Tritanopia-Safe via dropdown -> clears custom override
+    await presetSelect.setValue('preset:tritanopia');
+    await presetSelect.trigger('change');
     await vi.waitFor(() => {
       expect(settingsStore.paletteId).toBe('tritanopia');
+      expect(settingsStore.hasCustomPaletteColors).toBe(false);
+    });
+
+    // Switch back to saved custom preset via dropdown -> restores saved hexes
+    const savedId = settingsStore.savedCustomPalettes[0]!.id;
+    await presetSelect.setValue(`saved:${savedId}`);
+    await presetSelect.trigger('change');
+    await vi.waitFor(() => {
+      expect(settingsStore.activeCustomPaletteId).toBe(savedId);
+      expect(settingsStore.activePalette.muscles.analytical.fill).toBe('#FF551A');
+    });
+
+    // Delete saved preset -> removes it and restores base preset
+    await wrapper.find('[data-testid="delete-saved-preset-btn"]').trigger('click');
+    await vi.waitFor(() => {
+      expect(settingsStore.savedCustomPalettes).toHaveLength(0);
+      expect(settingsStore.activeCustomPaletteId).toBeNull();
       expect(settingsStore.hasCustomPaletteColors).toBe(false);
     });
   });

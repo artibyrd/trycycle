@@ -4,6 +4,7 @@ import {
   isValidHexColor,
   type CustomMuscleColors,
   type PaletteId,
+  type SavedCustomPalette,
   type ThemeMode,
 } from './palettes';
 import {
@@ -45,6 +46,8 @@ export interface BackupPreferences {
   use24HourClock: boolean;
   themeMode?: ThemeMode;
   customPaletteColors?: CustomMuscleColors | null;
+  savedCustomPalettes?: SavedCustomPalette[];
+  activeCustomPaletteId?: string | null;
 }
 
 export type BackupDataPayload = SyncDeltaPayload;
@@ -111,6 +114,14 @@ function cloneCustomPaletteColors(colors: CustomMuscleColors): CustomMuscleColor
   return hasAny ? cloned : undefined;
 }
 
+function cloneSavedCustomPalette(preset: SavedCustomPalette): SavedCustomPalette {
+  return {
+    id: preset.id,
+    name: preset.name,
+    colors: { ...preset.colors },
+  };
+}
+
 function clonePreferences(prefs: BackupPreferences): BackupPreferences {
   const cloned: BackupPreferences = {
     paletteId: prefs.paletteId,
@@ -125,6 +136,12 @@ function clonePreferences(prefs: BackupPreferences): BackupPreferences {
     if (customColors) {
       cloned.customPaletteColors = customColors;
     }
+  }
+  if (prefs.savedCustomPalettes && prefs.savedCustomPalettes.length > 0) {
+    cloned.savedCustomPalettes = prefs.savedCustomPalettes.map(cloneSavedCustomPalette);
+  }
+  if (prefs.activeCustomPaletteId !== undefined && prefs.activeCustomPaletteId !== null) {
+    cloned.activeCustomPaletteId = prefs.activeCustomPaletteId;
   }
   return cloned;
 }
@@ -318,6 +335,43 @@ function validateCustomPaletteColors(raw: unknown, field: string): CustomMuscleC
   return hasAny ? validated : undefined;
 }
 
+function validateSavedCustomPalettes(raw: unknown, field: string): SavedCustomPalette[] {
+  if (!Array.isArray(raw)) {
+    throw new ValidationError(`${field} must be an array`);
+  }
+  const seen = new Set<string>();
+  const validated: SavedCustomPalette[] = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    const entry = raw[i];
+    const itemField = `${field}[${i}]`;
+    if (!isPlainObject(entry)) {
+      throw new ValidationError(`${itemField} must be an object`);
+    }
+    const id = assertNonEmptyString(getOwn(entry, 'id'), `${itemField}.id`).trim();
+    if (seen.has(id)) {
+      throw new ValidationError(`Duplicate id "${id}" in ${field}`);
+    }
+    seen.add(id);
+    const name = assertNonEmptyString(getOwn(entry, 'name'), `${itemField}.name`).trim();
+    const rawColors = getOwn(entry, 'colors');
+    if (!isPlainObject(rawColors)) {
+      throw new ValidationError(`${itemField}.colors must be an object`);
+    }
+    const colors = {} as Record<MuscleGroup, string>;
+    for (const muscle of MUSCLE_GROUPS) {
+      const hex = getOwn(rawColors, muscle);
+      if (!isValidHexColor(hex)) {
+        throw new ValidationError(
+          `${itemField}.colors.${muscle} must be a 6-digit hex color (e.g., #38BDF8)`,
+        );
+      }
+      colors[muscle] = hex.toUpperCase();
+    }
+    validated.push({ id, name, colors });
+  }
+  return validated;
+}
+
 function validateBackupPreferences(raw: unknown, field: string): BackupPreferences {
   if (!isPlainObject(raw)) {
     throw new ValidationError(`${field} must be an object`);
@@ -351,6 +405,22 @@ function validateBackupPreferences(raw: unknown, field: string): BackupPreferenc
     if (customColors) {
       prefs.customPaletteColors = customColors;
     }
+  }
+
+  const rawSavedPalettes = getOwn(raw, 'savedCustomPalettes');
+  if (rawSavedPalettes !== undefined && rawSavedPalettes !== null) {
+    const saved = validateSavedCustomPalettes(rawSavedPalettes, `${field}.savedCustomPalettes`);
+    if (saved.length > 0) {
+      prefs.savedCustomPalettes = saved;
+    }
+  }
+
+  const rawActiveCustomId = getOwn(raw, 'activeCustomPaletteId');
+  if (rawActiveCustomId !== undefined && rawActiveCustomId !== null) {
+    prefs.activeCustomPaletteId = assertNonEmptyString(
+      rawActiveCustomId,
+      `${field}.activeCustomPaletteId`,
+    ).trim();
   }
 
   return prefs;

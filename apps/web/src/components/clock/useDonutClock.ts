@@ -259,7 +259,7 @@ export function useDonutClock(options: UseDonutClockOptions) {
         ringGroup,
         (innerR + outerR) / 2,
         layout.outerRingWidth,
-        isLight ? 'rgba(15, 17, 21, 0.06)' : 'rgba(255, 255, 255, 0.055)',
+        isLight ? '#E7E1D9' : '#12151D',
       );
 
       const arcGen = makeArcGen(innerR, outerR, 0.008, 2.5);
@@ -324,16 +324,11 @@ export function useDonutClock(options: UseDonutClockOptions) {
       'data-testid': 'donut-interactive-ring',
     });
     const isLight = (options.theme?.value ?? 'dark') === 'light';
-    const gapIdleFill = isLight ? 'rgba(15, 17, 21, 0.03)' : 'rgba(255, 255, 255, 0.035)';
-    const gapHoverFill = isLight ? 'rgba(224, 68, 15, 0.12)' : 'rgba(255, 85, 26, 0.16)';
-    const gapStroke = isLight ? 'rgba(15, 17, 21, 0.24)' : 'rgba(148, 163, 184, 0.28)';
+    const gapIdleFill = isLight ? '#F8F5F1' : '#1B1F2A';
+    const gapHoverFill = isLight ? '#FBE9DF' : '#2D1E19';
+    const gapStroke = isLight ? '#C9C1B8' : '#323848';
 
-    drawRingTrack(
-      ringGroup,
-      midR,
-      layout.innerRingWidth,
-      isLight ? 'rgba(15, 17, 21, 0.065)' : 'rgba(255, 255, 255, 0.06)',
-    );
+    drawRingTrack(ringGroup, midR, layout.innerRingWidth, isLight ? '#ECE6DF' : '#141820');
 
     const gapArcGen = makeArcGen(innerR + 2, outerR - 2, 0.01, 3);
     const gapHint = options.gapActionHint ?? 'Activate to view task suggestions.';
@@ -395,7 +390,7 @@ export function useDonutClock(options: UseDonutClockOptions) {
 
       const muscleFilter = options.highlightedMuscle?.value ?? null;
       const isDimmed = muscleFilter !== null && block.statProfile[muscleFilter] === 0 && !isActive;
-      const baseFillOpacity = isActive ? Math.min(1, style.opacity + 0.1) : style.opacity;
+      const baseFillOpacity = block.status === 'skipped' ? style.opacity : 1;
 
       const includeStatus = options.includeStatusInAria ?? true;
       const ariaParts = [

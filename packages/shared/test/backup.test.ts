@@ -515,6 +515,20 @@ describe('Portable JSON Backup Schema & Validator (@trycycle/shared)', () => {
           analytical: '#ff551a',
           physical: '#009E73',
         },
+        savedCustomPalettes: [
+          {
+            id: 'preset-sunset',
+            name: 'Sunset Contrast',
+            colors: {
+              analytical: '#3b82f6',
+              executive: '#c084fc',
+              social: '#fb7185',
+              creative: '#fbbf24',
+              physical: '#009e73',
+            },
+          },
+        ],
+        activeCustomPaletteId: 'preset-sunset',
       },
     });
     const parsed = parseBackupJson(serializeBackupJson(withCustom));
@@ -522,6 +536,20 @@ describe('Portable JSON Backup Schema & Validator (@trycycle/shared)', () => {
       analytical: '#FF551A',
       physical: '#009E73',
     });
+    expect(parsed.backup.preferences?.savedCustomPalettes).toEqual([
+      {
+        id: 'preset-sunset',
+        name: 'Sunset Contrast',
+        colors: {
+          analytical: '#3B82F6',
+          executive: '#C084FC',
+          social: '#FB7185',
+          creative: '#FBBF24',
+          physical: '#009E73',
+        },
+      },
+    ]);
+    expect(parsed.backup.preferences?.activeCustomPaletteId).toBe('preset-sunset');
 
     const badHex = JSON.stringify({
       ...withCustom,

@@ -8,6 +8,12 @@ export type ThemeMode = 'solar' | 'dark' | 'light' | 'system';
 
 export type CustomMuscleColors = Partial<Record<MuscleGroup, string>>;
 
+export interface SavedCustomPalette {
+  id: string;
+  name: string;
+  colors: Record<MuscleGroup, string>;
+}
+
 export const THEME_MODES: readonly ThemeMode[] = ['solar', 'dark', 'light', 'system'] as const;
 
 export const PALETTE_IDS: readonly PaletteId[] = [
