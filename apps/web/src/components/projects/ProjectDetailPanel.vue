@@ -11,7 +11,6 @@ import { CalendarClock, Pencil, Plus, Repeat, Trash2 } from 'lucide-vue-next';
 import SafeMarkdown from '@/components/shared/SafeMarkdown.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { useProjectsStore } from '@/stores/projects';
@@ -149,90 +148,78 @@ async function confirmDeleteProject(): Promise<void> {
 </script>
 
 <template>
-  <div data-testid="project-detail-panel" class="space-y-4">
-    <Card>
-      <CardHeader class="pb-4">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div class="space-y-2 min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-              <CardTitle class="text-xl break-words">{{ props.project.title }}</CardTitle>
-              <Badge variant="outline" class="capitalize">
-                <Repeat v-if="props.project.kind === 'recurring'" class="h-3 w-3" />
-                {{ props.project.kind }}
-              </Badge>
-              <Badge :variant="statusBadgeVariant" class="capitalize">
-                {{ props.project.status }}
-              </Badge>
-            </div>
-
-            <div
-              data-testid="project-last-touched"
-              class="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
-            >
-              <CalendarClock class="h-3.5 w-3.5" />
-              <span>
-                Last touched:
-                <strong class="font-medium text-foreground">
-                  {{ lastTouchedAt ?? 'Never' }}
-                </strong>
-              </span>
-            </div>
-          </div>
-
-          <div class="flex shrink-0 items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              @click="emit('edit-project', props.project)"
-            >
-              <Pencil class="h-3.5 w-3.5" />
-              Edit
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              class="text-rose-300 hover:bg-destructive/15 hover:text-rose-200"
-              @click="deleteConfirmOpen = true"
-            >
-              <Trash2 class="h-3.5 w-3.5" />
-              Delete
-            </Button>
-          </div>
-        </div>
-      </CardHeader>
-
-      <CardContent class="border-t border-border/60 pt-4">
-        <SafeMarkdown
-          :source="props.project.description"
-          empty-text="No description yet. Edit this project to add Markdown notes or checklists."
-        />
-      </CardContent>
-    </Card>
-
-    <Card>
-      <CardHeader class="pb-3">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle class="text-base">Stepping-Stone Tasks</CardTitle>
-            <p class="text-xs text-muted-foreground mt-0.5">
-              <template v-if="props.project.kind === 'recurring'">
-                Recurring tasks stay open here and complete per scheduled block.
-              </template>
-              <template v-else>
-                Break the work into S/M/L steps and chain prerequisites to unlock downstream tasks.
-              </template>
-            </p>
-          </div>
-
-          <Button type="button" size="sm" @click="openCreateTask">
-            <Plus class="h-4 w-4" />
-            Add Task
-          </Button>
+  <section
+    data-testid="project-detail-panel"
+    class="rounded-2xl border border-border bg-card/75 p-5 space-y-5"
+  >
+    <!-- Unified Project Header -->
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div class="space-y-1.5 min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-lg font-semibold tracking-tight break-words">
+            {{ props.project.title }}
+          </h2>
+          <Badge :variant="statusBadgeVariant" class="capitalize text-[11px]">
+            {{ props.project.status }}
+          </Badge>
+          <span
+            v-if="props.project.kind === 'recurring'"
+            class="inline-flex items-center gap-1 text-xs text-muted-foreground"
+          >
+            <Repeat class="h-3 w-3 text-primary" />
+            Recurring
+          </span>
         </div>
 
-        <div class="flex flex-wrap gap-1.5 pt-2" role="tablist" aria-label="Filter project tasks">
+        <div
+          data-testid="project-last-touched"
+          class="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
+        >
+          <CalendarClock class="h-3.5 w-3.5" />
+          <span>
+            Last touched:
+            <strong class="font-medium text-foreground">
+              {{ lastTouchedAt ?? 'Never' }}
+            </strong>
+          </span>
+        </div>
+      </div>
+
+      <div class="flex shrink-0 items-center gap-1.5">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          @click="emit('edit-project', props.project)"
+        >
+          <Pencil class="h-3.5 w-3.5" />
+          Edit
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          class="text-rose-300 hover:bg-destructive/15 hover:text-rose-200"
+          @click="deleteConfirmOpen = true"
+        >
+          <Trash2 class="h-3.5 w-3.5" />
+          Delete
+        </Button>
+      </div>
+    </div>
+
+    <div v-if="props.project.description.trim()" class="border-t border-border/60 pt-4">
+      <SafeMarkdown :source="props.project.description" />
+    </div>
+
+    <!-- Stepping-Stone Tasks Section -->
+    <div class="border-t border-border/60 pt-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div
+          class="flex flex-wrap items-center gap-1"
+          role="tablist"
+          aria-label="Filter project tasks"
+        >
           <button
             v-for="tab in FILTER_TABS"
             :key="tab.value"
@@ -241,10 +228,10 @@ async function confirmDeleteProject(): Promise<void> {
             :aria-selected="taskFilter === tab.value"
             :class="
               cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 taskFilter === tab.value
-                  ? 'border-primary bg-primary/15 text-primary'
-                  : 'border-border bg-background/60 text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                  ? 'bg-primary/15 text-primary'
+                  : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
               )
             "
             @click="taskFilter = tab.value"
@@ -253,26 +240,30 @@ async function confirmDeleteProject(): Promise<void> {
             <span class="font-mono text-[11px] opacity-80">{{ taskCounts[tab.value] }}</span>
           </button>
         </div>
-      </CardHeader>
 
-      <CardContent class="space-y-2.5">
-        <div
-          v-if="projectTasks.length === 0"
-          class="rounded-xl border border-dashed border-border bg-background/30 p-6 text-center text-sm text-muted-foreground"
-        >
-          No stepping-stone tasks yet. Add your first small step to start tracking momentum.
-        </div>
+        <Button type="button" size="sm" variant="secondary" @click="openCreateTask">
+          <Plus class="h-3.5 w-3.5" />
+          Add Task
+        </Button>
+      </div>
 
-        <div
-          v-else-if="filteredTasks.length === 0"
-          class="rounded-xl border border-dashed border-border bg-background/30 p-6 text-center text-sm text-muted-foreground"
-        >
-          No tasks match the "{{ taskFilter }}" filter.
-        </div>
+      <div
+        v-if="projectTasks.length === 0"
+        class="rounded-xl border border-dashed border-border bg-background/30 p-6 text-center text-sm text-muted-foreground"
+      >
+        No stepping-stone tasks yet. Add your first small step to start tracking momentum.
+      </div>
 
+      <div
+        v-else-if="filteredTasks.length === 0"
+        class="rounded-xl border border-dashed border-border bg-background/30 p-6 text-center text-sm text-muted-foreground"
+      >
+        No tasks match the "{{ taskFilter }}" filter.
+      </div>
+
+      <div v-else class="space-y-1.5">
         <TaskRowCard
           v-for="task in filteredTasks"
-          v-else
           :key="task.id"
           :task="task"
           :project-kind="props.project.kind"
@@ -281,8 +272,8 @@ async function confirmDeleteProject(): Promise<void> {
           @edit="openEditTask"
           @delete="handleDeleteTask"
         />
-      </CardContent>
-    </Card>
+      </div>
+    </div>
 
     <TaskFormDialog
       v-model:open="taskDialogOpen"
@@ -322,5 +313,5 @@ async function confirmDeleteProject(): Promise<void> {
         </Button>
       </template>
     </Dialog>
-  </div>
+  </section>
 </template>

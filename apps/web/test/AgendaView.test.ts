@@ -160,7 +160,7 @@ describe('AgendaView & AgendaRowCard (Slice 3.4)', () => {
 
     const getRowA = () => wrapper.find(`[data-block-id="${blockA.id}"]`);
     const initialAnalytical = Number.parseInt(
-      wrapper.find('[data-testid="agenda-stat-analytical"]').text(),
+      wrapper.find('[data-testid="dashboard-reserve-analytical"]').text(),
       10,
     );
     expect(initialAnalytical).toBe(76); // 100 - 3 * 8 * 1h
@@ -178,7 +178,7 @@ describe('AgendaView & AgendaRowCard (Slice 3.4)', () => {
       expect((await database.timeBlocks.get(blockA.id))?.endMinute).toBe(615);
     });
     const grownAnalytical = Number.parseInt(
-      wrapper.find('[data-testid="agenda-stat-analytical"]').text(),
+      wrapper.find('[data-testid="dashboard-reserve-analytical"]').text(),
       10,
     );
     expect(grownAnalytical).toBeLessThan(initialAnalytical);
@@ -198,7 +198,7 @@ describe('AgendaView & AgendaRowCard (Slice 3.4)', () => {
       expect((await database.timeBlocks.get(blockA.id))?.status).toBe('skipped');
     });
     expect(wrapper.find('[data-testid="agenda-summary-done"]').text()).toBe('0m');
-    expect(wrapper.find('[data-testid="agenda-stat-analytical"]').text()).toBe('100%');
+    expect(wrapper.find('[data-testid="dashboard-reserve-analytical"]').text()).toBe('100%');
 
     // Tombstone Delete persists deletedAt in Dexie and removes card
     await getRowA().find('[data-testid="agenda-delete-btn"]').trigger('click');
@@ -319,7 +319,11 @@ describe('AgendaView & AgendaRowCard (Slice 3.4)', () => {
       hybridStyle.fill,
     );
 
-    await wrapper.find('[data-testid="agenda-lens-muscle"]').trigger('click');
+    await wrapper.find('[data-testid="day-options-trigger-btn"]').trigger('click');
+    await vi.waitFor(() => {
+      expect(body.find('[data-testid="lens-btn-muscle"]').exists()).toBe(true);
+    });
+    await body.find('[data-testid="lens-btn-muscle"]').trigger('click');
     await flushPromises();
     expect(schedule.activeLens).toBe('muscle');
     expect(wrapper.find(`[data-block-id="${block.id}"]`).attributes('data-accent-fill')).toBe(

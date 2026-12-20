@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import {
+  MINUTES_PER_DAY,
   MUSCLE_GROUPS,
+  computeClampedResize,
   createStatLevels,
   durationMinutes,
   getEligibleTasks,
@@ -16,7 +18,9 @@ import {
   CheckCircle2,
   Clock,
   Lock,
+  Minus,
   Pencil,
+  Plus,
   SkipForward,
   Trash2,
 } from 'lucide-vue-next';
@@ -122,6 +126,35 @@ const swapCandidates = computed<RankedTaskSuggestion[]>(() => {
 async function handleStatus(status: BlockStatus): Promise<void> {
   if (!props.block) return;
   await scheduleStore.setBlockStatus(props.block.id, status);
+}
+
+const dayBlocks = computed(() =>
+  props.block ? scheduleStore.blocksForDate(props.block.date) : [],
+);
+
+const totalBlockMinutes = computed(() =>
+  props.block ? durationMinutes(props.block.startMinute, props.block.endMinute) : 0,
+);
+
+const shrinkPreview = computed(() => {
+  if (!props.block || totalBlockMinutes.value <= 15) return null;
+  const targetEnd = (props.block.endMinute - 15 + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+  const res = computeClampedResize(props.block, 'end', targetEnd, dayBlocks.value, 15, 15);
+  return res.durationMinutes < totalBlockMinutes.value ? res : null;
+});
+
+const growPreview = computed(() => {
+  if (!props.block || totalBlockMinutes.value >= MINUTES_PER_DAY) return null;
+  const targetEnd = (props.block.endMinute + 15) % MINUTES_PER_DAY;
+  const res = computeClampedResize(props.block, 'end', targetEnd, dayBlocks.value, 15, 15);
+  return res.durationMinutes > totalBlockMinutes.value ? res : null;
+});
+
+async function handleResize(delta: 'shrink' | 'grow'): Promise<void> {
+  if (!props.block) return;
+  const preview = delta === 'shrink' ? shrinkPreview.value : growPreview.value;
+  if (!preview) return;
+  await scheduleStore.moveOrResizeBlock(props.block.id, preview.startMinute, preview.endMinute);
 }
 
 async function handleCompleteTask(): Promise<void> {
@@ -270,6 +303,40 @@ async function handleDelete(): Promise<void> {
           >
             <SkipForward class="h-3.5 w-3.5" />
             Skip
+          </Button>
+        </div>
+      </div>
+
+      <!-- Quick Duration Nudge (Touch & Mobile friendly) -->
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-medium text-muted-foreground">Adjust Duration</span>
+        <div
+          class="inline-flex items-center rounded-md border border-border bg-background/60 p-0.5"
+        >
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            class="h-7 px-2.5 text-xs tabular-nums"
+            :disabled="!shrinkPreview"
+            data-testid="block-detail-shrink-btn"
+            @click="handleResize('shrink')"
+          >
+            <Minus class="h-3 w-3" />
+            15m
+          </Button>
+          <span class="h-4 w-px bg-border" aria-hidden="true" />
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            class="h-7 px-2.5 text-xs tabular-nums"
+            :disabled="!growPreview"
+            data-testid="block-detail-grow-btn"
+            @click="handleResize('grow')"
+          >
+            <Plus class="h-3 w-3" />
+            15m
           </Button>
         </div>
       </div>

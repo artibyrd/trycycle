@@ -6,8 +6,13 @@ export const router = createRouter({
   routes: [
     {
       path: '/',
-      name: 'dashboard',
+      name: 'today',
       component: DashboardView,
+    },
+    {
+      path: '/agenda',
+      name: 'agenda',
+      redirect: { path: '/', query: { view: 'list' } },
     },
     {
       path: '/projects',
@@ -18,11 +23,6 @@ export const router = createRouter({
       path: '/templates',
       name: 'templates',
       component: () => import('@/views/TemplatesView.vue'),
-    },
-    {
-      path: '/agenda',
-      name: 'agenda',
-      component: () => import('@/views/AgendaView.vue'),
     },
     {
       path: '/settings',

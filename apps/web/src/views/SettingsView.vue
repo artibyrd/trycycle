@@ -83,13 +83,13 @@ async function selectTimeFormat(use24Hour: boolean): Promise<void> {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div>
-      <h1 class="text-2xl font-bold tracking-tight">Settings</h1>
-      <p class="text-sm text-muted-foreground">
-        Configure CVD-accessible color palettes, solar sky location, and sync status.
+  <div class="mx-auto max-w-4xl space-y-5">
+    <header>
+      <h1 class="text-xl font-semibold tracking-tight">Settings</h1>
+      <p class="text-xs text-muted-foreground mt-0.5">
+        CVD-accessible color palettes, solar sky location, clock format, and sync diagnostics.
       </p>
-    </div>
+    </header>
 
     <div class="grid gap-4 md:grid-cols-2">
       <Card>

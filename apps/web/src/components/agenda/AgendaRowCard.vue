@@ -2,19 +2,17 @@
 import { computed } from 'vue';
 import {
   MINUTES_PER_DAY,
-  MUSCLE_GROUPS,
   computeClampedResize,
   durationMinutes,
   resolveBlockVisualStyle,
   type BlockStatus,
   type DonutLens,
+  type MuscleGroup,
   type TimeBlock,
 } from '@trycycle/shared';
 import {
   ArrowLeftRight,
   Check,
-  Clock,
-  Lock,
   Minus,
   Moon,
   Pencil,
@@ -23,11 +21,10 @@ import {
   SlidersHorizontal,
   Trash2,
 } from 'lucide-vue-next';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { useProjectsStore } from '@/stores/projects';
 import { useSettingsStore } from '@/stores/settings';
-import { cn } from '@/lib/utils';
 
 const props = withDefaults(
   defineProps<{
@@ -39,10 +36,14 @@ const props = withDefaults(
     otherBlocks: readonly TimeBlock[];
     lens: DonutLens;
     use24HourClock?: boolean;
+    highlightedMuscle?: MuscleGroup | null;
+    isActiveNow?: boolean;
   }>(),
   {
     segmentPosition: null,
     use24HourClock: true,
+    highlightedMuscle: null,
+    isActiveNow: false,
   },
 );
 
@@ -96,12 +97,8 @@ const linkedProject = computed(() => {
   return projectsStore.visibleProjects.find((p) => p.id === props.block.projectId) ?? null;
 });
 
-const nonZeroMuscles = computed(() =>
-  MUSCLE_GROUPS.filter((muscle) => props.block.statProfile[muscle] !== 0).map((muscle) => ({
-    muscle,
-    value: props.block.statProfile[muscle],
-    swatch: settingsStore.activePalette.muscles[muscle],
-  })),
+const isDimmedByMuscle = computed(
+  () => props.highlightedMuscle !== null && props.block.statProfile[props.highlightedMuscle] === 0,
 );
 
 const shrinkPreview = computed(() => {
@@ -172,233 +169,197 @@ function handleGrow(): void {
     :data-lens="props.lens"
     :data-accent-fill="visualStyle.fill"
     :data-status="props.block.status"
+    :data-muscle-dimmed="String(isDimmedByMuscle)"
     :class="
       cn(
-        'relative flex overflow-hidden rounded-xl border bg-card/90 transition-colors',
+        'group relative flex overflow-hidden rounded-xl border bg-card/75 transition-all',
         visualStyle.dashed ? 'border-dashed border-border' : 'border-border',
+        props.isActiveNow
+          ? 'border-primary/50 bg-primary/[0.06]'
+          : 'hover:border-border/90 hover:bg-card',
         props.block.status === 'skipped'
-          ? 'opacity-60'
+          ? 'opacity-50'
           : props.block.status === 'done'
-            ? 'border-emerald-500/40 bg-emerald-500/[0.04]'
-            : 'hover:border-primary/40',
+            ? 'opacity-65 border-emerald-500/35'
+            : '',
+        isDimmedByMuscle ? 'opacity-30' : '',
       )
     "
   >
-    <!-- CVD Lens Accent Bar -->
+    <!-- Quiet CVD Accent Bar -->
     <div
-      class="w-1.5 shrink-0"
+      class="w-1 shrink-0"
       data-testid="agenda-row-accent"
       :style="accentBarStyle"
       aria-hidden="true"
     />
 
-    <div class="flex flex-1 flex-col gap-3 p-3.5 sm:p-4">
-      <!-- Top Row: Time, Title & Metadata -->
-      <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div class="min-w-0 flex-1 space-y-1.5">
-          <!-- Time Range + Status / Strictness / Overnight Badges -->
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span
-              class="inline-flex items-center gap-1 font-mono text-xs font-semibold text-foreground tabular-nums"
-              data-testid="agenda-row-time"
-            >
-              <Clock class="h-3.5 w-3.5 text-muted-foreground" />
-              {{ formatClock(props.segmentStartMinute) }} –
-              {{ formatClock(props.segmentEndMinute) }}
-            </span>
-
-            <span class="text-xs text-muted-foreground tabular-nums">
-              ({{ formatDuration(segmentDuration)
-              }}<template v-if="props.isOvernight">
-                of {{ formatDuration(totalDuration) }} total</template
-              >)
-            </span>
-
-            <Badge
-              v-if="props.isOvernight"
-              variant="warning"
-              class="text-[11px]"
-              data-testid="agenda-overnight-badge"
-            >
-              <Moon class="h-3 w-3" />
-              Overnight
-              <span v-if="props.segmentPosition === 'morning'" class="opacity-80">· AM</span>
-              <span v-else-if="props.segmentPosition === 'night'" class="opacity-80">· PM</span>
-            </Badge>
-
-            <Badge variant="secondary" class="capitalize text-[11px]">
-              {{ visualStyle.roleLabel }}
-            </Badge>
-
-            <Badge variant="outline" class="capitalize text-[11px]">
-              <Lock v-if="props.block.strictness === 'fixed'" class="h-3 w-3" />
-              <ArrowLeftRight v-else class="h-3 w-3" />
-              {{ props.block.strictness }}
-            </Badge>
-
-            <Badge
-              :variant="
-                props.block.status === 'done'
-                  ? 'success'
-                  : props.block.status === 'skipped'
-                    ? 'warning'
-                    : 'outline'
-              "
-              class="capitalize text-[11px]"
-              data-testid="agenda-row-status"
-            >
-              {{ props.block.status }}
-            </Badge>
-          </div>
-
-          <!-- Label & Linked Project -->
-          <div class="flex flex-wrap items-baseline gap-2">
-            <button
-              type="button"
-              class="text-left text-sm font-semibold text-foreground hover:text-primary transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
-              :class="props.block.status === 'skipped' ? 'line-through text-muted-foreground' : ''"
-              data-testid="agenda-row-title-btn"
-              @click="emit('inspect', props.block)"
-            >
-              {{ props.block.label }}
-            </button>
-            <span v-if="linkedProject" class="text-xs text-muted-foreground">
-              · {{ linkedProject.title }}
-            </span>
-            <span v-if="props.isOvernight" class="text-[11px] text-muted-foreground">
-              Full span {{ formatClock(props.block.startMinute) }} →
-              {{ formatClock(props.block.endMinute) }}
-            </span>
-          </div>
-
-          <!-- 5-Stat Impact Chips -->
-          <div v-if="nonZeroMuscles.length > 0" class="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <span
-              v-for="item in nonZeroMuscles"
-              :key="item.muscle"
-              class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize"
-              :style="{
-                backgroundColor: item.swatch.mutedBg,
-                borderColor: item.swatch.stroke,
-                color: item.swatch.text,
-              }"
-            >
-              <span
-                class="h-1.5 w-1.5 rounded-full"
-                :style="{ backgroundColor: item.swatch.fill }"
-              />
-              {{ item.muscle }} {{ item.value > 0 ? `+${item.value}` : item.value }}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Inline Touch-Friendly Action Controls -->
-      <div
-        class="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5"
+    <div class="flex flex-1 items-center gap-3 px-3.5 py-2.5 min-w-0">
+      <!-- Single-Click Circular Done Toggle -->
+      <button
+        type="button"
+        :aria-pressed="props.block.status === 'done'"
+        :aria-label="`Mark ${props.block.label} ${props.block.status === 'done' ? 'planned' : 'done'}`"
+        data-testid="agenda-done-btn"
+        class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        :class="
+          props.block.status === 'done'
+            ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300'
+            : 'border-border/90 text-transparent hover:border-primary/70'
+        "
+        @click="toggleDone"
       >
-        <div class="flex flex-wrap items-center gap-1.5">
-          <Button
-            type="button"
-            size="sm"
-            :variant="props.block.status === 'done' ? 'default' : 'outline'"
-            class="h-8 px-2.5 text-xs"
-            :aria-pressed="props.block.status === 'done'"
-            data-testid="agenda-done-btn"
-            @click="toggleDone"
-          >
-            <Check class="h-3.5 w-3.5" />
-            Done
-          </Button>
+        <Check class="h-3 w-3" />
+      </button>
 
-          <Button
-            type="button"
-            size="sm"
-            :variant="props.block.status === 'skipped' ? 'secondary' : 'outline'"
-            class="h-8 px-2.5 text-xs"
-            :aria-pressed="props.block.status === 'skipped'"
-            data-testid="agenda-skip-btn"
-            @click="toggleSkip"
+      <!-- Main Quiet Info: Time + Title + Subtle Context -->
+      <button
+        type="button"
+        class="min-w-0 flex-1 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+        data-testid="agenda-row-title-btn"
+        @click="emit('inspect', props.block)"
+      >
+        <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+          <span
+            class="font-mono text-xs text-muted-foreground tabular-nums shrink-0"
+            data-testid="agenda-row-time"
           >
-            <SkipForward class="h-3.5 w-3.5" />
-            Skip
-          </Button>
-
-          <div
-            class="inline-flex items-center rounded-md border border-border bg-background/60 p-0.5"
-            role="group"
-            :aria-label="`Adjust duration of ${props.block.label}`"
+            {{ formatClock(props.segmentStartMinute) }} – {{ formatClock(props.segmentEndMinute) }}
+          </span>
+          <span
+            class="text-sm font-medium text-foreground truncate"
+            :class="
+              props.block.status === 'skipped' || props.block.status === 'done'
+                ? 'line-through text-muted-foreground'
+                : ''
+            "
           >
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              class="h-7 px-2 text-xs tabular-nums"
-              :disabled="!canShrink"
-              :title="canShrink ? 'Shorten by 15 minutes' : 'Minimum duration (15m) reached'"
-              data-testid="agenda-shrink-btn"
-              @click="handleShrink"
-            >
-              <Minus class="h-3 w-3" />
-              15m
-            </Button>
-            <span class="h-4 w-px bg-border" aria-hidden="true" />
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              class="h-7 px-2 text-xs tabular-nums"
-              :disabled="!canGrow"
-              :title="canGrow ? 'Extend by 15 minutes (clamped)' : 'Clamped against adjacent block'"
-              data-testid="agenda-grow-btn"
-              @click="handleGrow"
-            >
-              <Plus class="h-3 w-3" />
-              15m
-            </Button>
-          </div>
+            {{ props.block.label }}
+          </span>
+          <span v-if="props.isActiveNow" class="text-[11px] font-semibold text-primary">
+            ● Now
+          </span>
         </div>
 
-        <div class="flex flex-wrap items-center gap-1.5">
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            class="h-8 px-2.5 text-xs"
-            data-testid="agenda-inspect-btn"
-            @click="emit('inspect', props.block)"
+        <div
+          class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground"
+        >
+          <span class="tabular-nums">
+            {{ formatDuration(segmentDuration) }}
+          </span>
+          <span v-if="linkedProject" class="truncate">· {{ linkedProject.title }}</span>
+          <span
+            v-if="props.isOvernight"
+            data-testid="agenda-overnight-badge"
+            class="inline-flex items-center gap-1 text-amber-300/90"
           >
-            <ArrowLeftRight v-if="props.block.strictness === 'flexible'" class="h-3.5 w-3.5" />
-            <SlidersHorizontal v-else class="h-3.5 w-3.5" />
-            {{ props.block.strictness === 'flexible' ? 'Swap' : 'Inspect' }}
-          </Button>
-
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            class="h-8 px-2.5 text-xs"
-            :aria-label="`Edit ${props.block.label}`"
-            data-testid="agenda-edit-btn"
-            @click="emit('edit', props.block)"
+            <Moon class="h-3 w-3" />
+            Overnight<template v-if="props.segmentPosition === 'morning'"> · AM</template
+            ><template v-else-if="props.segmentPosition === 'night'"> · PM</template>
+          </span>
+          <span
+            v-if="props.block.status !== 'planned'"
+            data-testid="agenda-row-status"
+            class="capitalize"
+            :class="props.block.status === 'done' ? 'text-emerald-400' : 'text-amber-300'"
           >
-            <Pencil class="h-3.5 w-3.5" />
-            Edit
-          </Button>
+            · {{ props.block.status }}
+          </span>
+        </div>
+      </button>
 
+      <!-- Progressive-Disclosure Action Cluster (Reveals on hover/focus on desktop) -->
+      <div
+        class="flex shrink-0 items-center gap-1 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
+      >
+        <div
+          class="hidden sm:inline-flex items-center rounded-md border border-border bg-background/70 p-0.5"
+          role="group"
+          :aria-label="`Adjust duration of ${props.block.label}`"
+        >
           <Button
             type="button"
             size="sm"
             variant="ghost"
-            class="h-8 px-2.5 text-xs text-rose-300 hover:bg-destructive/15 hover:text-rose-200"
-            :aria-label="`Delete ${props.block.label}`"
-            data-testid="agenda-delete-btn"
-            @click="emit('delete', props.block.id)"
+            class="h-6 px-1.5 text-[11px] tabular-nums"
+            :disabled="!canShrink"
+            :title="canShrink ? 'Shorten by 15 minutes' : 'Minimum duration (15m) reached'"
+            data-testid="agenda-shrink-btn"
+            @click="handleShrink"
           >
-            <Trash2 class="h-3.5 w-3.5" />
-            Delete
+            <Minus class="h-3 w-3" />
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            class="h-6 px-1.5 text-[11px] tabular-nums"
+            :disabled="!canGrow"
+            :title="canGrow ? 'Extend by 15 minutes (clamped)' : 'Clamped against adjacent block'"
+            data-testid="agenda-grow-btn"
+            @click="handleGrow"
+          >
+            <Plus class="h-3 w-3" />
           </Button>
         </div>
+
+        <Button
+          type="button"
+          size="icon"
+          :variant="props.block.status === 'skipped' ? 'secondary' : 'ghost'"
+          class="h-7 w-7 text-muted-foreground hover:text-foreground"
+          :aria-pressed="props.block.status === 'skipped'"
+          :aria-label="`Skip ${props.block.label}`"
+          title="Skip"
+          data-testid="agenda-skip-btn"
+          @click="toggleSkip"
+        >
+          <SkipForward class="h-3.5 w-3.5" />
+        </Button>
+
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          class="h-7 w-7 text-muted-foreground hover:text-foreground"
+          :aria-label="
+            props.block.strictness === 'flexible'
+              ? `Swap ${props.block.label}`
+              : `Inspect ${props.block.label}`
+          "
+          :title="props.block.strictness === 'flexible' ? 'Swap / Inspect' : 'Inspect'"
+          data-testid="agenda-inspect-btn"
+          @click="emit('inspect', props.block)"
+        >
+          <ArrowLeftRight v-if="props.block.strictness === 'flexible'" class="h-3.5 w-3.5" />
+          <SlidersHorizontal v-else class="h-3.5 w-3.5" />
+        </Button>
+
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          class="hidden sm:inline-flex h-7 w-7 text-muted-foreground hover:text-foreground"
+          :aria-label="`Edit ${props.block.label}`"
+          title="Edit"
+          data-testid="agenda-edit-btn"
+          @click="emit('edit', props.block)"
+        >
+          <Pencil class="h-3.5 w-3.5" />
+        </Button>
+
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          class="hidden sm:inline-flex h-7 w-7 text-muted-foreground hover:text-rose-300"
+          :aria-label="`Delete ${props.block.label}`"
+          title="Delete"
+          data-testid="agenda-delete-btn"
+          @click="emit('delete', props.block.id)"
+        >
+          <Trash2 class="h-3.5 w-3.5" />
+        </Button>
       </div>
     </div>
   </article>
