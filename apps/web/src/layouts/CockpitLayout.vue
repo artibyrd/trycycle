@@ -157,7 +157,7 @@ const themeTooltip = computed(() => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-background text-foreground flex flex-col md:flex-row">
+  <div class="min-h-screen text-foreground flex flex-col md:flex-row">
     <!-- Desktop Slim 60px Icon Rail (Option B: Single-Stage Sanctuary) -->
     <aside
       aria-label="Primary navigation"

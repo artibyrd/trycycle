@@ -54,26 +54,31 @@ describe('Velodrome Carbon solar auto-theme & settings store', () => {
     });
     store.startThemeSync();
 
-    // Midday in Denver (19:00 UTC = 13:00 MDT) -> Light theme + Light CVD palette
+    // Midday in Denver (19:00 UTC = 13:00 MDT) -> Light theme + Light CVD palette + S1 midday sky
     store.setSolarClockForTest(new Date('2026-06-21T19:00:00Z').getTime());
     await Promise.resolve();
     expect(store.resolvedTheme).toBe('light');
     expect(store.activePalette).toEqual(LIGHT_MUSCLE_PALETTES.default);
     expect(document.documentElement.dataset.theme).toBe('light');
     expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(document.documentElement.style.getPropertyValue('--sky-top')).toBe('#F0EAE3');
+    expect(document.documentElement.style.getPropertyValue('--celestial-layers')).toContain(
+      'radial-gradient(',
+    );
     expect(document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content).toBe(
       THEME_COLOR_LIGHT,
     );
     expect(window.localStorage.getItem(THEME_MODE_STORAGE_KEY)).toBe('solar');
     expect(window.localStorage.getItem(THEME_RESOLVED_STORAGE_KEY)).toBe('light');
 
-    // Late night in Denver (05:00 UTC = 23:00 MDT) -> Dark theme + Dark CVD palette
+    // Late night in Denver (05:00 UTC = 23:00 MDT) -> Dark theme + Dark CVD palette + S1 night sky
     store.setSolarClockForTest(new Date('2026-06-22T05:00:00Z').getTime());
     await Promise.resolve();
     expect(store.resolvedTheme).toBe('dark');
     expect(store.activePalette).toEqual(MUSCLE_PALETTES.default);
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(document.documentElement.style.getPropertyValue('--sky-top')).toBe('#0D0E18');
     expect(document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content).toBe(
       THEME_COLOR_DARK,
     );

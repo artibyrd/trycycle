@@ -78,6 +78,17 @@
         "themeMode": {
           "type": "string",
           "enum": ["solar", "dark", "light", "system"]
+        },
+        "customPaletteColors": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "analytical": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+            "executive": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+            "social": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+            "creative": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+            "physical": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+          }
         }
       }
     }

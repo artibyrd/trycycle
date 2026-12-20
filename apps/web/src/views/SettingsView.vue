@@ -2,12 +2,15 @@
 import { computed, ref, useId, watch } from 'vue';
 import {
   LIGHT_MUSCLE_PALETTES,
+  MUSCLE_GROUPS,
+  MUSCLE_LABELS,
   MUSCLE_PALETTES,
   PALETTE_IDS,
+  type MuscleGroup,
   type PaletteId,
   type ThemeMode,
 } from '@trycycle/shared';
-import { Clock, MapPin, Monitor, Moon, Palette, Sun, SunMoon } from 'lucide-vue-next';
+import { Clock, MapPin, Monitor, Moon, Palette, RotateCcw, Sun, SunMoon } from 'lucide-vue-next';
 import SessionSyncBackupCard from '@/components/settings/SessionSyncBackupCard.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -56,7 +59,7 @@ const themeOptions: ReadonlyArray<{
 }> = [
   { mode: 'solar', label: 'Auto Solar', caption: 'Sunrise–sunset sync', icon: SunMoon },
   { mode: 'dark', label: 'Dark', caption: 'Velodrome Carbon dark', icon: Moon },
-  { mode: 'light', label: 'Light', caption: 'Ceramic white light', icon: Sun },
+  { mode: 'light', label: 'Light', caption: 'Warm alabaster light', icon: Sun },
   { mode: 'system', label: 'System', caption: 'Follow OS preference', icon: Monitor },
 ];
 
@@ -101,6 +104,16 @@ async function saveCustomCoordinates(): Promise<void> {
 
 async function selectPalette(id: PaletteId): Promise<void> {
   await settingsStore.setPalette(id);
+}
+
+async function onCustomColorInput(muscle: MuscleGroup, event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement | null;
+  if (!input?.value) return;
+  await settingsStore.setCustomMuscleColor(muscle, input.value);
+}
+
+async function resetCustomPaletteColors(): Promise<void> {
+  await settingsStore.clearCustomPaletteColors();
 }
 
 async function selectTimeFormat(use24Hour: boolean): Promise<void> {
@@ -400,7 +413,7 @@ async function selectThemeMode(mode: ThemeMode): Promise<void> {
       </CardContent>
     </Card>
 
-    <!-- Card 3: Color Vision Palette (balanced 2x2 grid) -->
+    <!-- Card 3: Color Vision Palette (2x2 presets + custom muscle colors) -->
     <Card data-testid="settings-palette-card">
       <CardHeader>
         <CardTitle class="flex items-center gap-2">
@@ -408,52 +421,128 @@ async function selectThemeMode(mode: ThemeMode): Promise<void> {
           Color Vision Palette
         </CardTitle>
         <CardDescription>
-          Adjust the 5-muscle color swatches across the donut clock and energy bars.
+          Pick a CIEDE2000-calibrated color-vision preset or fine-tune any of the 5 muscle colors
+          below.
         </CardDescription>
       </CardHeader>
-      <CardContent class="grid gap-2.5 sm:grid-cols-2">
-        <button
-          v-for="id in PALETTE_IDS"
-          :key="id"
-          type="button"
-          :aria-pressed="settingsStore.paletteId === id"
-          class="w-full text-left rounded-lg border p-3 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          :class="
-            settingsStore.paletteId === id
-              ? 'border-primary bg-primary/10'
-              : 'border-border hover:bg-accent/60'
-          "
-          @click="selectPalette(id)"
+      <CardContent class="space-y-4">
+        <div class="grid gap-2.5 sm:grid-cols-2">
+          <button
+            v-for="id in PALETTE_IDS"
+            :key="id"
+            type="button"
+            :data-testid="`palette-preset-${id}`"
+            :aria-pressed="settingsStore.paletteId === id && !settingsStore.hasCustomPaletteColors"
+            class="w-full text-left rounded-lg border p-3 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            :class="
+              settingsStore.paletteId === id
+                ? 'border-primary bg-primary/10'
+                : 'border-border hover:bg-accent/60'
+            "
+            @click="selectPalette(id)"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium text-sm">{{ previewPalettes[id].label }}</span>
+              <Badge v-if="settingsStore.paletteId === id" variant="secondary" class="text-[10px]">
+                {{ settingsStore.hasCustomPaletteColors ? 'Base' : 'Active' }}
+              </Badge>
+            </div>
+            <p class="text-xs text-muted-foreground mt-1">
+              {{ previewPalettes[id].description }}
+            </p>
+            <div class="mt-2.5 flex flex-wrap gap-1.5">
+              <span
+                v-for="muscle in MUSCLE_GROUPS"
+                :key="muscle"
+                class="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                :style="{
+                  backgroundColor: previewPalettes[id].muscles[muscle].mutedBg,
+                  borderColor: previewPalettes[id].muscles[muscle].fill,
+                  color: previewPalettes[id].muscles[muscle].text,
+                }"
+              >
+                <span
+                  aria-hidden="true"
+                  class="h-2 w-2 rounded-full shrink-0"
+                  :style="{ backgroundColor: previewPalettes[id].muscles[muscle].fill }"
+                />
+                {{ MUSCLE_LABELS[muscle] }}
+              </span>
+            </div>
+          </button>
+        </div>
+
+        <!-- Custom Muscle Colors Override Strip -->
+        <div
+          class="rounded-lg border border-border bg-surface-inset/70 p-3.5 space-y-3"
+          data-testid="custom-palette-section"
         >
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-medium text-sm">{{ previewPalettes[id].label }}</span>
-            <Badge v-if="settingsStore.paletteId === id" variant="secondary" class="text-[10px]">
-              Active
-            </Badge>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="space-y-0.5">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-foreground">Custom Muscle Colors</span>
+                <Badge
+                  v-if="settingsStore.hasCustomPaletteColors"
+                  variant="default"
+                  class="text-[10px] px-1.5 py-0"
+                  data-testid="custom-palette-active-badge"
+                >
+                  Custom
+                </Badge>
+              </div>
+              <p class="text-[11px] text-muted-foreground">
+                Click any swatch to customize that muscle’s color. Choosing a preset above resets
+                custom colors.
+              </p>
+            </div>
+            <Button
+              v-if="settingsStore.hasCustomPaletteColors"
+              type="button"
+              variant="outline"
+              size="sm"
+              data-testid="reset-custom-palette-btn"
+              @click="resetCustomPaletteColors"
+            >
+              <RotateCcw aria-hidden="true" class="h-3.5 w-3.5" />
+              Reset to preset
+            </Button>
           </div>
-          <p class="text-xs text-muted-foreground mt-1">
-            {{ previewPalettes[id].description }}
-          </p>
-          <div class="mt-2.5 flex flex-wrap gap-1.5">
-            <span
-              v-for="(swatch, key) in previewPalettes[id].muscles"
-              :key="key"
-              class="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize"
-              :style="{
-                backgroundColor: swatch.mutedBg,
-                borderColor: swatch.fill,
-                color: swatch.text,
-              }"
+
+          <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <label
+              v-for="muscle in MUSCLE_GROUPS"
+              :key="muscle"
+              class="flex items-center gap-2.5 rounded-lg border px-2.5 py-2 transition-colors cursor-pointer focus-within:ring-2 focus-within:ring-ring"
+              :class="
+                settingsStore.customPaletteColors?.[muscle]
+                  ? 'border-primary/70 bg-primary/10'
+                  : 'border-border bg-card hover:bg-accent/50'
+              "
             >
               <span
-                aria-hidden="true"
-                class="h-2 w-2 rounded-full shrink-0"
-                :style="{ backgroundColor: swatch.fill }"
-              />
-              {{ key }}
-            </span>
+                class="relative h-7 w-7 shrink-0 overflow-hidden rounded-full border border-border/80 shadow-xs"
+                :style="{ backgroundColor: settingsStore.activePalette.muscles[muscle].fill }"
+              >
+                <input
+                  type="color"
+                  :value="settingsStore.activePalette.muscles[muscle].fill"
+                  :aria-label="`Custom color for ${MUSCLE_LABELS[muscle]}`"
+                  :data-testid="`custom-color-${muscle}`"
+                  class="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  @input="onCustomColorInput(muscle, $event)"
+                />
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-xs font-medium text-foreground">
+                  {{ MUSCLE_LABELS[muscle] }}
+                </span>
+                <span class="block font-mono text-[10px] text-muted-foreground uppercase">
+                  {{ settingsStore.activePalette.muscles[muscle].fill }}
+                </span>
+              </span>
+            </label>
           </div>
-        </button>
+        </div>
       </CardContent>
     </Card>
 

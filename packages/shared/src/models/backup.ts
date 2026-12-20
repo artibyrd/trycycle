@@ -1,7 +1,16 @@
-import { PALETTE_IDS, THEME_MODES, type PaletteId, type ThemeMode } from './palettes';
 import {
+  PALETTE_IDS,
+  THEME_MODES,
+  isValidHexColor,
+  type CustomMuscleColors,
+  type PaletteId,
+  type ThemeMode,
+} from './palettes';
+import {
+  MUSCLE_GROUPS,
   type DailyLog,
   type DayTemplate,
+  type MuscleGroup,
   type Project,
   type Task,
   type TemplateSlot,
@@ -35,6 +44,7 @@ export interface BackupPreferences {
   location: BackupUserLocation | null;
   use24HourClock: boolean;
   themeMode?: ThemeMode;
+  customPaletteColors?: CustomMuscleColors | null;
 }
 
 export type BackupDataPayload = SyncDeltaPayload;
@@ -70,6 +80,7 @@ export interface ParsedBackupResult {
 
 const VALID_PALETTE_IDS = new Set<PaletteId>(PALETTE_IDS);
 const VALID_THEME_MODES = new Set<ThemeMode>(THEME_MODES);
+const VALID_MUSCLE_GROUPS = new Set<string>(MUSCLE_GROUPS);
 
 function getOwn(obj: Record<string, unknown>, key: string): unknown {
   return Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : undefined;
@@ -87,6 +98,19 @@ function cloneLocation(location: BackupUserLocation): BackupUserLocation {
   return cloned;
 }
 
+function cloneCustomPaletteColors(colors: CustomMuscleColors): CustomMuscleColors | undefined {
+  const cloned: CustomMuscleColors = {};
+  let hasAny = false;
+  for (const muscle of MUSCLE_GROUPS) {
+    const val = colors[muscle];
+    if (val !== undefined) {
+      cloned[muscle] = val;
+      hasAny = true;
+    }
+  }
+  return hasAny ? cloned : undefined;
+}
+
 function clonePreferences(prefs: BackupPreferences): BackupPreferences {
   const cloned: BackupPreferences = {
     paletteId: prefs.paletteId,
@@ -95,6 +119,12 @@ function clonePreferences(prefs: BackupPreferences): BackupPreferences {
   };
   if (prefs.themeMode !== undefined) {
     cloned.themeMode = prefs.themeMode;
+  }
+  if (prefs.customPaletteColors) {
+    const customColors = cloneCustomPaletteColors(prefs.customPaletteColors);
+    if (customColors) {
+      cloned.customPaletteColors = customColors;
+    }
   }
   return cloned;
 }
@@ -263,6 +293,31 @@ function validateBackupLocation(raw: unknown, field: string): BackupUserLocation
   return location;
 }
 
+function validateCustomPaletteColors(raw: unknown, field: string): CustomMuscleColors | undefined {
+  if (!isPlainObject(raw)) {
+    throw new ValidationError(`${field} must be an object or null`);
+  }
+
+  const validated: CustomMuscleColors = {};
+  let hasAny = false;
+  for (const key of Object.keys(raw)) {
+    if (!VALID_MUSCLE_GROUPS.has(key)) {
+      throw new ValidationError(`${field}.${key} is not a recognized muscle group`);
+    }
+    const rawHex = getOwn(raw, key);
+    if (rawHex === undefined || rawHex === null) {
+      continue;
+    }
+    if (!isValidHexColor(rawHex)) {
+      throw new ValidationError(`${field}.${key} must be a 6-digit hex color (e.g., #38BDF8)`);
+    }
+    validated[key as MuscleGroup] = rawHex.toUpperCase();
+    hasAny = true;
+  }
+
+  return hasAny ? validated : undefined;
+}
+
 function validateBackupPreferences(raw: unknown, field: string): BackupPreferences {
   if (!isPlainObject(raw)) {
     throw new ValidationError(`${field} must be an object`);
@@ -285,6 +340,17 @@ function validateBackupPreferences(raw: unknown, field: string): BackupPreferenc
   };
   if (rawThemeMode !== undefined && rawThemeMode !== null) {
     prefs.themeMode = assertEnum(rawThemeMode, VALID_THEME_MODES, `${field}.themeMode`);
+  }
+
+  const rawCustomColors = getOwn(raw, 'customPaletteColors');
+  if (rawCustomColors !== undefined && rawCustomColors !== null) {
+    const customColors = validateCustomPaletteColors(
+      rawCustomColors,
+      `${field}.customPaletteColors`,
+    );
+    if (customColors) {
+      prefs.customPaletteColors = customColors;
+    }
   }
 
   return prefs;

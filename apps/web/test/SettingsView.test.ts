@@ -383,4 +383,58 @@ describe('SettingsView Reorganization & Backup/Restore Flow', () => {
     });
     expect(settingsStore.themeMode).toBe('solar');
   });
+
+  it('customizes individual muscle colors, persists to Dexie, and resets cleanly to active preset', async () => {
+    const settingsStore = useSettingsStore();
+    await settingsStore.hydrate();
+
+    const wrapper = trackMount(mount(SettingsView, { attachTo: document.body }));
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="custom-palette-section"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="reset-custom-palette-btn"]').exists()).toBe(false);
+
+    const analyticalInput = wrapper.find('[data-testid="custom-color-analytical"]');
+    await analyticalInput.setValue('#ff551a');
+    await analyticalInput.trigger('input');
+
+    await vi.waitFor(async () => {
+      const saved = await getMetaValue<{ customPaletteColors?: Record<string, string> | null }>(
+        USER_PREFERENCES_KEY,
+        {},
+        database,
+      );
+      expect(saved.customPaletteColors?.analytical).toBe('#FF551A');
+    });
+
+    expect(settingsStore.hasCustomPaletteColors).toBe(true);
+    expect(settingsStore.activePalette.muscles.analytical.fill).toBe('#FF551A');
+    expect(wrapper.find('[data-testid="custom-palette-active-badge"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="reset-custom-palette-btn"]').exists()).toBe(true);
+
+    // Resetting clears custom overrides and restores active preset
+    await wrapper.find('[data-testid="reset-custom-palette-btn"]').trigger('click');
+    await vi.waitFor(async () => {
+      const saved = await getMetaValue<{ customPaletteColors?: Record<string, string> | null }>(
+        USER_PREFERENCES_KEY,
+        {},
+        database,
+      );
+      expect(saved.customPaletteColors).toBeNull();
+    });
+    expect(settingsStore.hasCustomPaletteColors).toBe(false);
+    expect(wrapper.find('[data-testid="reset-custom-palette-btn"]').exists()).toBe(false);
+
+    // Selecting a CVD preset after customizing also clears custom overrides
+    await analyticalInput.setValue('#14b8a6');
+    await analyticalInput.trigger('input');
+    await vi.waitFor(() => {
+      expect(settingsStore.hasCustomPaletteColors).toBe(true);
+    });
+    await wrapper.find('[data-testid="palette-preset-tritanopia"]').trigger('click');
+    await vi.waitFor(() => {
+      expect(settingsStore.paletteId).toBe('tritanopia');
+      expect(settingsStore.hasCustomPaletteColors).toBe(false);
+    });
+  });
 });

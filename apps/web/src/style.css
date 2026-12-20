@@ -40,31 +40,49 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+@property --sky-top {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f0eae3;
+}
+
+@property --sky-mid {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ece7e2;
+}
+
+@property --sky-bot {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #e7e5e8;
+}
+
 :root {
   color-scheme: light dark;
   --radius: 0.75rem;
 
-  /* Velodrome Carbon — Light (Crisp Ceramic White + Race Orange) */
-  --background: #f3f4f6;
+  /* Velodrome Carbon — Light (Warm Alabaster + Race Orange + S1 Twilight Bridge Sky) */
+  --background: #efeae4;
   --foreground: #0f1115;
-  --card: #ffffff;
+  --card: #faf8f5;
   --card-foreground: #0f1115;
-  --popover: #ffffff;
+  --popover: #faf8f5;
   --popover-foreground: #0f1115;
   --primary: #e0440f;
   --primary-foreground: #ffffff;
-  --secondary: #e9ecf0;
+  --secondary: #e6dfd7;
   --secondary-foreground: #181c24;
-  --muted: #eef0f4;
+  --muted: #eae4dd;
   --muted-foreground: #525967;
-  --accent: #e7ebf0;
+  --accent: #e5ded6;
   --accent-foreground: #0f1115;
   --destructive: #d12345;
   --destructive-foreground: #ffffff;
-  --border: #d9dde5;
-  --input: #cfd5e0;
+  --border: #d7cfc6;
+  --input: #cec5ba;
   --ring: #e0440f;
-  --surface-inset: #f6f7f9;
+  --surface-inset: #f2ede7;
 
   --status-success: #047857;
   --status-warning: #b45309;
@@ -73,7 +91,20 @@
   --solar-moon: #3730a3;
   --ambient-wash: rgba(224, 68, 15, 0.045);
 
+  --sky-top: #f0eae3;
+  --sky-mid: #ece7e2;
+  --sky-bot: #e7e5e8;
+  --celestial-layers: radial-gradient(
+    ellipse 84% 60% at 50% 4%,
+    rgba(255, 148, 52, 0.28),
+    transparent 66%
+  );
+
   accent-color: var(--primary);
+  transition:
+    --sky-top 0.85s ease,
+    --sky-mid 0.85s ease,
+    --sky-bot 0.85s ease;
 }
 
 :root:has(> head > meta[name='color-scheme'][content='dark']) {
@@ -114,6 +145,14 @@
     --solar-sun: #fbbf24;
     --solar-moon: #93c5fd;
     --ambient-wash: rgba(255, 85, 26, 0.065);
+    --sky-top: #0d0e18;
+    --sky-mid: #0a0b12;
+    --sky-bot: #08090f;
+    --celestial-layers: radial-gradient(
+      ellipse 84% 60% at 50% 4%,
+      rgba(139, 122, 242, 0.28),
+      transparent 64%
+    );
   }
 }
 
@@ -148,6 +187,14 @@
   --solar-sun: #fbbf24;
   --solar-moon: #93c5fd;
   --ambient-wash: rgba(255, 85, 26, 0.065);
+  --sky-top: #0d0e18;
+  --sky-mid: #0a0b12;
+  --sky-bot: #08090f;
+  --celestial-layers: radial-gradient(
+    ellipse 84% 60% at 50% 4%,
+    rgba(139, 122, 242, 0.28),
+    transparent 64%
+  );
 }
 
 :root[data-theme='light'] {
@@ -160,9 +207,14 @@
   }
 
   body {
-    @apply bg-background text-foreground font-sans;
-    background-image: linear-gradient(180deg, var(--ambient-wash), transparent 220px);
+    @apply text-foreground font-sans;
+    min-height: 100dvh;
+    background-color: var(--sky-bot);
+    background-image:
+      var(--celestial-layers),
+      linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 54%, var(--sky-bot) 100%);
     background-repeat: no-repeat;
+    background-attachment: fixed;
     font-feature-settings:
       'rlig' 1,
       'calt' 1;
@@ -189,6 +241,12 @@
   stroke-width: 2.5px;
   stroke-opacity: 1;
   filter: drop-shadow(0 0 4px color-mix(in srgb, var(--primary) 55%, transparent));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    transition: none;
+  }
 }
 
 @media (forced-colors: active) {

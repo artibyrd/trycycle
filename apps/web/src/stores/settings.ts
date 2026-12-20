@@ -1,17 +1,23 @@
 import { computed, ref, watch } from 'vue';
 import { defineStore } from 'pinia';
 import {
-  getPalette,
+  MUSCLE_GROUPS,
+  isValidHexColor,
+  resolvePalette,
   type BackupPreferences,
+  type CustomMuscleColors,
+  type MuscleGroup,
   type MusclePalette,
   type PaletteId,
   type ThemeMode,
   type ThemeSurface,
 } from '@trycycle/shared';
 import { db, getMetaValue, setMetaValue, type TrycycleWebDB } from '@/db/dexie';
+import { computeSolarSkyTokens } from '@/utils/solarSky';
 import { resolveSolarTheme, type UserLocation } from '@/utils/sunTimes';
 import {
   THEME_MODE_STORAGE_KEY,
+  applySolarSkyToDocument,
   applyThemeToDocument,
   isThemeMode,
   readSystemPrefersDark,
@@ -22,6 +28,7 @@ export interface UserPreferences {
   location: UserLocation | null;
   use24HourClock: boolean;
   themeMode: ThemeMode;
+  customPaletteColors?: CustomMuscleColors | null;
 }
 
 export const USER_PREFERENCES_KEY = 'userPreferences';
@@ -31,7 +38,25 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   location: null,
   use24HourClock: true,
   themeMode: 'solar',
+  customPaletteColors: null,
 };
+
+function sanitizeCustomColors(raw: unknown): CustomMuscleColors | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return null;
+  }
+  const source = raw as Record<string, unknown>;
+  const cleaned: CustomMuscleColors = {};
+  let hasAny = false;
+  for (const muscle of MUSCLE_GROUPS) {
+    const val = source[muscle];
+    if (isValidHexColor(val)) {
+      cleaned[muscle] = val.toUpperCase();
+      hasAny = true;
+    }
+  }
+  return hasAny ? cleaned : null;
+}
 
 const QUICK_THEME_CYCLE: readonly ThemeMode[] = ['solar', 'dark', 'light'];
 
@@ -40,6 +65,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const location = ref<UserLocation | null>(DEFAULT_PREFERENCES.location);
   const use24HourClock = ref<boolean>(DEFAULT_PREFERENCES.use24HourClock);
   const themeMode = ref<ThemeMode>(DEFAULT_PREFERENCES.themeMode);
+  const customPaletteColors = ref<CustomMuscleColors | null>(null);
   const hydrated = ref(false);
 
   const systemPrefersDark = ref<boolean>(readSystemPrefersDark());
@@ -66,12 +92,19 @@ export const useSettingsStore = defineStore('settings', () => {
     }
   });
 
+  const hasCustomPaletteColors = computed<boolean>(
+    () => customPaletteColors.value !== null && Object.keys(customPaletteColors.value).length > 0,
+  );
+
   const activePalette = computed<MusclePalette>(() =>
-    getPalette(paletteId.value, resolvedTheme.value),
+    resolvePalette(paletteId.value, resolvedTheme.value, customPaletteColors.value),
   );
 
   function syncThemeDom(persistCache = true): void {
     applyThemeToDocument(themeMode.value, resolvedTheme.value, persistCache);
+    applySolarSkyToDocument(
+      computeSolarSkyTokens(resolvedTheme.value, new Date(solarClockMs.value), location.value),
+    );
   }
 
   function startThemeSync(): void {
@@ -80,7 +113,7 @@ export const useSettingsStore = defineStore('settings', () => {
     systemPrefersDark.value = readSystemPrefersDark();
     syncThemeDom(true);
 
-    stopWatcher = watch([themeMode, resolvedTheme], () => {
+    stopWatcher = watch([themeMode, resolvedTheme, location, solarClockMs], () => {
       syncThemeDom(true);
     });
 
@@ -131,12 +164,16 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   function snapshotPreferences(): BackupPreferences {
-    return {
+    const snapshot: BackupPreferences = {
       paletteId: paletteId.value,
       location: location.value ? { ...location.value } : null,
       use24HourClock: use24HourClock.value,
       themeMode: themeMode.value,
     };
+    if (customPaletteColors.value) {
+      snapshot.customPaletteColors = { ...customPaletteColors.value };
+    }
+    return snapshot;
   }
 
   async function hydrate(): Promise<void> {
@@ -151,6 +188,7 @@ export const useSettingsStore = defineStore('settings', () => {
     themeMode.value = isThemeMode(saved.themeMode)
       ? saved.themeMode
       : DEFAULT_PREFERENCES.themeMode;
+    customPaletteColors.value = sanitizeCustomColors(saved.customPaletteColors);
     hydrated.value = true;
     syncThemeDom(true);
   }
@@ -163,6 +201,7 @@ export const useSettingsStore = defineStore('settings', () => {
         location: location.value ? { ...location.value } : null,
         use24HourClock: use24HourClock.value,
         themeMode: themeMode.value,
+        customPaletteColors: customPaletteColors.value ? { ...customPaletteColors.value } : null,
       },
       activeDb,
     );
@@ -173,6 +212,7 @@ export const useSettingsStore = defineStore('settings', () => {
     location.value = next.location ? { ...next.location } : null;
     use24HourClock.value = next.use24HourClock;
     themeMode.value = isThemeMode(next.themeMode) ? next.themeMode : DEFAULT_PREFERENCES.themeMode;
+    customPaletteColors.value = sanitizeCustomColors(next.customPaletteColors);
     hydrated.value = true;
     syncThemeDom(true);
     await persist();
@@ -180,6 +220,23 @@ export const useSettingsStore = defineStore('settings', () => {
 
   async function setPalette(id: PaletteId): Promise<void> {
     paletteId.value = id;
+    customPaletteColors.value = null;
+    await persist();
+  }
+
+  async function setCustomMuscleColor(muscle: MuscleGroup, hex: string): Promise<void> {
+    if (!isValidHexColor(hex)) {
+      return;
+    }
+    customPaletteColors.value = {
+      ...(customPaletteColors.value ?? {}),
+      [muscle]: hex.toUpperCase(),
+    };
+    await persist();
+  }
+
+  async function clearCustomPaletteColors(): Promise<void> {
+    customPaletteColors.value = null;
     await persist();
   }
 
@@ -215,6 +272,8 @@ export const useSettingsStore = defineStore('settings', () => {
     location,
     use24HourClock,
     themeMode,
+    customPaletteColors,
+    hasCustomPaletteColors,
     resolvedTheme,
     hydrated,
     activePalette,
@@ -225,6 +284,8 @@ export const useSettingsStore = defineStore('settings', () => {
     hydrate,
     applyPreferences,
     setPalette,
+    setCustomMuscleColor,
+    clearCustomPaletteColors,
     setLocation,
     setUse24HourClock,
     setThemeMode,
