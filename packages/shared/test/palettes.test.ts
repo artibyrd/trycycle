@@ -150,6 +150,14 @@ describe('LIGHT_MUSCLE_PALETTES light-cockpit readability & CVD separation', () 
     expect(getPalette('deuteranopia', 'light')).toEqual(LIGHT_MUSCLE_PALETTES.deuteranopia);
   });
 
+  it('uses canonical Analytical -> Executive -> Social -> Creative -> Physical spectrum order with Palette A standard colors', () => {
+    expect(MUSCLE_GROUPS).toEqual(['analytical', 'executive', 'social', 'creative', 'physical']);
+    expect(MUSCLE_PALETTES.default.muscles.executive.fill).toBe('#C084FC');
+    expect(MUSCLE_PALETTES.default.muscles.creative.fill).toBe('#FBBF24');
+    expect(LIGHT_MUSCLE_PALETTES.default.muscles.executive.fill).toBe('#7C3AED');
+    expect(LIGHT_MUSCLE_PALETTES.default.muscles.creative.fill).toBe('#A16207');
+  });
+
   it('provides clean full and compact labels for every muscle without awkward truncation', () => {
     for (const muscle of MUSCLE_GROUPS) {
       expect(MUSCLE_LABELS[muscle].length).toBeGreaterThan(0);

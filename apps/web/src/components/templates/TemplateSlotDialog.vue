@@ -1,15 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import {
-  ACTIVITY_PRESETS,
   MINUTES_PER_DAY,
   MUSCLE_GROUPS,
-  MUSCLE_LABELS,
-  MUSCLE_SHORT_LABELS,
   createStatVector,
   durationMinutes,
+  getPresetById,
   validateTemplateSlots,
-  type ActivityPreset,
   type BlockRole,
   type SlotValidationIssue,
   type StatVector,
@@ -17,17 +14,8 @@ import {
   type TemplateSlot,
   type TimeInterval,
 } from '@trycycle/shared';
-import {
-  AlertTriangle,
-  ArrowLeftRight,
-  ChevronDown,
-  Link2,
-  Lock,
-  SlidersHorizontal,
-  Trash2,
-  Unlink,
-} from 'lucide-vue-next';
-import StatProfileEditor from '@/components/shared/StatProfileEditor.vue';
+import { AlertTriangle, ArrowLeftRight, Link2, Lock, Trash2, Unlink } from 'lucide-vue-next';
+import EnergyPresetPicker from '@/components/shared/EnergyPresetPicker.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
@@ -62,12 +50,23 @@ const emit = defineEmits<{
 const projectsStore = useProjectsStore();
 const settingsStore = useSettingsStore();
 
-const ROLE_OPTIONS: ReadonlyArray<{ value: BlockRole; label: string }> = [
-  { value: 'blocked', label: 'Blocked' },
-  { value: 'routine', label: 'Routine' },
-  { value: 'project', label: 'Project' },
-  { value: 'rest', label: 'Rest' },
+const ROLE_CARDS: ReadonlyArray<{
+  value: BlockRole;
+  label: string;
+  hint: string;
+}> = [
+  { value: 'blocked', label: 'Blocked', hint: 'Day job, fixed obligation' },
+  { value: 'rest', label: 'Rest & Sleep', hint: 'Sleep, breaks, recharge' },
+  { value: 'routine', label: 'Routine', hint: 'Workout, chores, habit' },
+  { value: 'project', label: 'Project', hint: 'Side-project focus slot' },
 ];
+
+const QUICK_DURATIONS = [
+  { mins: 30, label: '30m' },
+  { mins: 60, label: '1h' },
+  { mins: 120, label: '2h' },
+  { mins: 480, label: '8h' },
+] as const;
 
 function createSlotId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -118,11 +117,14 @@ const endMinute = ref<number>(600);
 const taskId = ref<string | null>(null);
 const projectId = ref<string | null>(null);
 const statProfile = ref<StatVector>(createStatVector());
-const showFineTune = ref(false);
+const statManuallyEdited = ref(false);
+const showRecurringLink = ref(false);
 const saving = ref(false);
 const deleting = ref(false);
 const confirmDelete = ref(false);
 const submitError = ref<string | null>(null);
+
+const palette = computed(() => settingsStore.activePalette);
 
 watch(
   () => [props.open, props.mode, props.initialSlot, props.initialRange] as const,
@@ -134,7 +136,6 @@ watch(
     saving.value = false;
     deleting.value = false;
     confirmDelete.value = false;
-    showFineTune.value = false;
     const slot = props.initialSlot;
     if (props.mode === 'edit' && slot) {
       slotId.value = slot.id;
@@ -146,6 +147,8 @@ watch(
       taskId.value = normalizeOptionalId(slot.taskId);
       projectId.value = normalizeOptionalId(slot.projectId);
       statProfile.value = { ...slot.statProfile };
+      statManuallyEdited.value = true;
+      showRecurringLink.value = taskId.value !== null || projectId.value !== null;
     } else {
       slotId.value = createSlotId();
       label.value = '';
@@ -156,10 +159,44 @@ watch(
       taskId.value = null;
       projectId.value = null;
       statProfile.value = createStatVector();
+      statManuallyEdited.value = false;
+      showRecurringLink.value = false;
     }
   },
   { immediate: true },
 );
+
+function selectRole(nextRole: BlockRole): void {
+  role.value = nextRole;
+  if (props.mode === 'create') {
+    strictness.value = nextRole === 'blocked' || nextRole === 'rest' ? 'fixed' : 'flexible';
+    if (!statManuallyEdited.value) {
+      if (nextRole === 'rest') {
+        const preset = getPresetById('sleep-rest');
+        if (preset) statProfile.value = { ...preset.statProfile };
+      } else if (nextRole === 'blocked') {
+        const preset = getPresetById('day-job');
+        if (preset) statProfile.value = { ...preset.statProfile };
+      }
+    }
+  }
+}
+
+function handleStatUpdate(next: StatVector): void {
+  statProfile.value = next;
+  statManuallyEdited.value = true;
+}
+
+const currentDurationMins = computed(() => durationMinutes(startMinute.value, endMinute.value));
+
+function applyQuickDuration(mins: number): void {
+  const rawEnd = startMinute.value + mins;
+  if (rawEnd === MINUTES_PER_DAY) {
+    endMinute.value = MINUTES_PER_DAY;
+    return;
+  }
+  endMinute.value = rawEnd % MINUTES_PER_DAY;
+}
 
 const recurringGroups = computed(() => {
   const recurringProjects = projectsStore.visibleProjects.filter((p) => p.kind === 'recurring');
@@ -233,22 +270,6 @@ const canSave = computed(
   () => !saving.value && label.value.trim().length > 0 && validationIssues.value.length === 0,
 );
 
-const activeStatChips = computed(() =>
-  MUSCLE_GROUPS.filter((m) => statProfile.value[m] !== 0).map((muscle) => ({
-    muscle,
-    value: statProfile.value[muscle],
-    swatch: settingsStore.activePalette.muscles[muscle],
-  })),
-);
-
-function isPresetActive(preset: ActivityPreset): boolean {
-  return MUSCLE_GROUPS.every((muscle) => statProfile.value[muscle] === preset.statProfile[muscle]);
-}
-
-function applyPreset(preset: ActivityPreset): void {
-  statProfile.value = { ...preset.statProfile };
-}
-
 function handleTaskSelectChange(event: Event): void {
   const select = event.target as HTMLSelectElement;
   const selectedTaskId = select.value.trim();
@@ -269,6 +290,7 @@ function handleTaskSelectChange(event: Event): void {
   projectId.value = foundTask.projectId;
   label.value = foundTask.title;
   statProfile.value = { ...foundTask.statProfile };
+  statManuallyEdited.value = true;
 }
 
 function clearLinkedTask(): void {
@@ -342,10 +364,100 @@ async function handleSubmit(): Promise<void> {
     content-class="max-w-lg p-5"
     @update:open="emit('update:open', $event)"
   >
-    <form id="template-slot-form" class="space-y-3.5" @submit.prevent="handleSubmit">
-      <!-- Label -->
-      <div class="space-y-1">
-        <label for="slot-label" class="text-xs font-medium text-foreground">Slot Label</label>
+    <form id="template-slot-form" class="space-y-4" @submit.prevent="handleSubmit">
+      <!-- Kind-First 4 Visual Arc-Swatch Cards -->
+      <div class="space-y-1.5">
+        <span class="block text-xs font-semibold text-foreground">Block Type</span>
+        <div
+          class="grid grid-cols-2 gap-2 sm:grid-cols-4"
+          role="group"
+          aria-label="Template slot type"
+        >
+          <button
+            v-for="card in ROLE_CARDS"
+            :key="card.value"
+            type="button"
+            :data-testid="`slot-role-${card.value}`"
+            :aria-pressed="role === card.value"
+            class="flex flex-col items-start gap-1.5 rounded-lg border p-2.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            :class="
+              role === card.value
+                ? 'border-primary bg-primary/10 text-foreground'
+                : 'border-border bg-surface-inset text-foreground hover:border-border/90 hover:bg-accent/50'
+            "
+            @click="selectRole(card.value)"
+          >
+            <span
+              v-if="card.value === 'blocked'"
+              aria-hidden="true"
+              class="h-3.5 w-5 rounded-[4px] border"
+              :style="{
+                backgroundColor: palette.blocked.fill,
+                borderColor: palette.blocked.stroke,
+                backgroundImage:
+                  'repeating-linear-gradient(-45deg, transparent 0 2px, rgba(255,255,255,0.4) 2px 3.5px)',
+              }"
+            />
+            <span
+              v-else-if="card.value === 'rest'"
+              aria-hidden="true"
+              class="h-3.5 w-5 rounded-[4px] border"
+              :style="{
+                backgroundColor: palette.rest.fill,
+                borderColor: palette.rest.stroke,
+              }"
+            />
+            <span
+              v-else-if="card.value === 'routine'"
+              aria-hidden="true"
+              class="inline-flex h-3.5 w-5 overflow-hidden rounded-[4px] border border-border"
+            >
+              <span
+                v-for="m in MUSCLE_GROUPS"
+                :key="m"
+                class="flex-1 h-full"
+                :style="{ backgroundColor: palette.muscles[m].fill }"
+              />
+            </span>
+            <span
+              v-else
+              aria-hidden="true"
+              class="h-3.5 w-5 rounded-[4px] border border-dashed border-muted-foreground/80 bg-background/60"
+            />
+            <span class="text-xs font-semibold leading-tight">{{ card.label }}</span>
+            <span class="text-[10px] leading-snug text-muted-foreground">{{ card.hint }}</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Label + Collapsible Recurring Task Link -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <label for="slot-label" class="text-xs font-semibold text-foreground">Slot Label</label>
+          <div class="flex items-center gap-2">
+            <button
+              v-if="taskId !== null || projectId !== null"
+              type="button"
+              data-testid="unlink-task-btn"
+              class="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+              @click="clearLinkedTask"
+            >
+              <Unlink class="h-3 w-3" aria-hidden="true" />
+              Clear link
+            </button>
+            <button
+              type="button"
+              data-testid="toggle-recurring-link-btn"
+              :aria-expanded="showRecurringLink"
+              class="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+              @click="showRecurringLink = !showRecurringLink"
+            >
+              <Link2 class="h-3 w-3" aria-hidden="true" />
+              {{ showRecurringLink ? 'Hide task link' : '+ Link recurring task' }}
+            </button>
+          </div>
+        </div>
+
         <input
           id="slot-label"
           v-model="label"
@@ -355,12 +467,44 @@ async function handleSubmit(): Promise<void> {
           class="h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           required
         />
+
+        <div v-if="showRecurringLink || linkedTaskMissing" class="space-y-1.5 pt-1">
+          <select
+            id="slot-recurring-task"
+            data-testid="recurring-task-select"
+            aria-label="Link recurring task"
+            :value="linkedTaskMissing ? '' : (taskId ?? '')"
+            class="h-8 w-full rounded-md border border-border bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            @change="handleTaskSelectChange"
+          >
+            <option value="">None (standalone routine or block)</option>
+            <optgroup
+              v-for="group in recurringGroups"
+              :key="group.project.id"
+              :label="group.project.title"
+            >
+              <option v-if="group.tasks.length === 0" disabled value="">
+                (No tasks in {{ group.project.title }})
+              </option>
+              <option v-for="task in group.tasks" :key="task.id" :value="task.id">
+                {{ task.title }}
+              </option>
+            </optgroup>
+          </select>
+
+          <div
+            v-if="linkedTaskMissing"
+            class="rounded-md border border-status-warning/40 bg-status-warning/10 px-2.5 py-1.5 text-xs text-status-warning"
+          >
+            Linked recurring task is missing or deleted. Unlink or choose another task.
+          </div>
+        </div>
       </div>
 
-      <!-- Time Window (15-min steps, supports overnight) -->
-      <div class="space-y-1.5">
+      <!-- Time Window + Quick Duration Chips + Inline Fixed/Flexible Toggle -->
+      <div class="space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-medium text-foreground">Time Window</span>
+          <span class="text-xs font-semibold text-foreground">Time Window</span>
           <Badge
             :variant="
               validationIssues.length > 0 ? 'destructive' : isOvernight ? 'warning' : 'outline'
@@ -371,9 +515,9 @@ async function handleSubmit(): Promise<void> {
           </Badge>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
-          <div class="space-y-1">
-            <label for="slot-start-minute" class="text-[11px] text-muted-foreground"> Start </label>
+        <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <div>
+            <label for="slot-start-minute" class="sr-only">Start time</label>
             <select
               id="slot-start-minute"
               v-model.number="startMinute"
@@ -386,10 +530,10 @@ async function handleSubmit(): Promise<void> {
             </select>
           </div>
 
-          <div class="space-y-1">
-            <label for="slot-end-minute" class="text-[11px] text-muted-foreground">
-              End <span class="text-muted-foreground/70">(earlier = overnight)</span>
-            </label>
+          <span class="text-xs text-muted-foreground" aria-hidden="true">→</span>
+
+          <div>
+            <label for="slot-end-minute" class="sr-only">End time</label>
             <select
               id="slot-end-minute"
               v-model.number="endMinute"
@@ -402,185 +546,72 @@ async function handleSubmit(): Promise<void> {
             </select>
           </div>
         </div>
-      </div>
 
-      <!-- Role & Strictness -->
-      <div class="grid gap-3 sm:grid-cols-2">
-        <div class="space-y-1">
-          <label for="slot-role" class="text-xs font-medium text-foreground">Role</label>
-          <select
-            id="slot-role"
-            v-model="role"
-            data-testid="slot-role-select"
-            class="h-9 w-full rounded-md border border-border bg-background px-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Quick duration">
+            <button
+              v-for="dur in QUICK_DURATIONS"
+              :key="dur.mins"
+              type="button"
+              :data-testid="`slot-dur-${dur.mins}`"
+              class="rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium transition-colors cursor-pointer"
+              :class="
+                currentDurationMins === dur.mins
+                  ? 'border-primary bg-primary/15 text-primary'
+                  : 'border-border bg-surface-inset text-muted-foreground hover:text-foreground'
+              "
+              @click="applyQuickDuration(dur.mins)"
+            >
+              {{ dur.label }}
+            </button>
+          </div>
+
+          <div
+            class="inline-flex rounded-lg border border-border bg-surface-inset p-0.5"
+            role="group"
+            aria-label="Slot strictness"
           >
-            <option v-for="opt in ROLE_OPTIONS" :key="opt.value" :value="opt.value">
-              {{ opt.label }}
-            </option>
-          </select>
-        </div>
-
-        <div class="space-y-1">
-          <span class="text-xs font-medium text-foreground block">Strictness</span>
-          <div class="grid grid-cols-2 gap-1.5" role="group" aria-label="Slot strictness">
             <button
               type="button"
               data-testid="strictness-fixed-btn"
               :aria-pressed="strictness === 'fixed'"
-              class="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border text-xs font-medium transition-colors cursor-pointer"
+              class="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer"
               :class="
                 strictness === 'fixed'
-                  ? 'border-primary bg-primary/15 text-primary'
-                  : 'border-border bg-background/60 text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                  ? 'bg-primary/15 text-primary'
+                  : 'text-muted-foreground hover:text-foreground'
               "
               @click="strictness = 'fixed'"
             >
-              <Lock class="h-3.5 w-3.5" />
+              <Lock class="h-3 w-3" aria-hidden="true" />
               Fixed
             </button>
             <button
               type="button"
               data-testid="strictness-flexible-btn"
               :aria-pressed="strictness === 'flexible'"
-              class="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border text-xs font-medium transition-colors cursor-pointer"
+              class="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer"
               :class="
                 strictness === 'flexible'
-                  ? 'border-primary bg-primary/15 text-primary'
-                  : 'border-border bg-background/60 text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                  ? 'bg-primary/15 text-primary'
+                  : 'text-muted-foreground hover:text-foreground'
               "
               @click="strictness = 'flexible'"
             >
-              <ArrowLeftRight class="h-3.5 w-3.5" />
+              <ArrowLeftRight class="h-3 w-3" aria-hidden="true" />
               Flexible
             </button>
           </div>
         </div>
       </div>
 
-      <!-- Energy Profile: 1-Click Presets + Progressive Disclosure for 5-Muscle Matrix -->
-      <div class="space-y-2 border-t border-border/60 pt-3">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-            <span class="text-xs font-medium text-foreground">Energy Profile</span>
-            <span
-              v-if="activeStatChips.length === 0"
-              class="text-[11px] text-muted-foreground"
-              data-testid="slot-stat-summary"
-            >
-              · Neutral
-            </span>
-            <div v-else class="flex flex-wrap items-center gap-1" data-testid="slot-stat-summary">
-              <span
-                v-for="chip in activeStatChips"
-                :key="chip.muscle"
-                :title="MUSCLE_LABELS[chip.muscle]"
-                class="inline-flex items-center gap-1 rounded-full border px-1.5 py-0 text-[10px] font-medium tabular-nums"
-                :style="{
-                  backgroundColor: chip.swatch.mutedBg,
-                  borderColor: chip.swatch.fill,
-                  color: chip.swatch.text,
-                }"
-              >
-                {{ MUSCLE_SHORT_LABELS[chip.muscle] }}
-                {{ chip.value > 0 ? `+${chip.value}` : chip.value }}
-              </span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            data-testid="toggle-stat-editor-btn"
-            :aria-expanded="showFineTune"
-            class="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            @click="showFineTune = !showFineTune"
-          >
-            <SlidersHorizontal class="h-3 w-3" aria-hidden="true" />
-            <span>Fine-tune</span>
-            <ChevronDown
-              class="h-3 w-3 transition-transform"
-              :class="showFineTune ? 'rotate-180' : ''"
-              aria-hidden="true"
-            />
-          </button>
-        </div>
-
-        <div class="flex flex-wrap gap-1.5" role="group" aria-label="Activity presets">
-          <button
-            v-for="preset in ACTIVITY_PRESETS"
-            :key="preset.id"
-            type="button"
-            :data-testid="`slot-preset-${preset.id}`"
-            :aria-pressed="isPresetActive(preset)"
-            :title="preset.description"
-            class="rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            :class="
-              isPresetActive(preset)
-                ? 'border-primary bg-primary/15 text-primary'
-                : 'border-border bg-background/60 text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-            "
-            @click="applyPreset(preset)"
-          >
-            {{ preset.label }}
-          </button>
-        </div>
-
-        <div v-if="showFineTune" class="pt-1" data-testid="slot-stat-editor-panel">
-          <StatProfileEditor v-model="statProfile" compact hide-presets />
-        </div>
-      </div>
-
-      <!-- Optional Recurring Task Link (compact single row) -->
-      <div class="space-y-1 border-t border-border/60 pt-3">
-        <div class="flex items-center justify-between gap-2">
-          <label
-            for="slot-recurring-task"
-            class="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
-          >
-            <Link2 class="h-3.5 w-3.5 text-primary/80" aria-hidden="true" />
-            Link Recurring Task (optional)
-          </label>
-          <Button
-            v-if="taskId !== null || projectId !== null"
-            type="button"
-            variant="ghost"
-            size="sm"
-            class="h-6 px-2 text-xs text-muted-foreground"
-            data-testid="unlink-task-btn"
-            @click="clearLinkedTask"
-          >
-            <Unlink class="h-3 w-3" />
-            Clear link
-          </Button>
-        </div>
-
-        <select
-          id="slot-recurring-task"
-          data-testid="recurring-task-select"
-          :value="linkedTaskMissing ? '' : (taskId ?? '')"
-          class="h-8 w-full rounded-md border border-border bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          @change="handleTaskSelectChange"
-        >
-          <option value="">None (standalone routine or block)</option>
-          <optgroup
-            v-for="group in recurringGroups"
-            :key="group.project.id"
-            :label="group.project.title"
-          >
-            <option v-if="group.tasks.length === 0" disabled value="">
-              (No tasks in {{ group.project.title }})
-            </option>
-            <option v-for="task in group.tasks" :key="task.id" :value="task.id">
-              {{ task.title }}
-            </option>
-          </optgroup>
-        </select>
-
-        <div
-          v-if="linkedTaskMissing"
-          class="rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-200"
-        >
-          Linked recurring task is missing or deleted. Unlink or choose another task.
-        </div>
+      <!-- Option 2A Shared Energy Feel Telemetry Cards + Collapsed Fine-Tune -->
+      <div class="border-t border-border/70 pt-3">
+        <EnergyPresetPicker
+          :model-value="statProfile"
+          preset-test-id-prefix="slot-preset"
+          @update:model-value="handleStatUpdate"
+        />
       </div>
 
       <!-- Live Validation Errors -->
@@ -590,7 +621,7 @@ async function handleSubmit(): Promise<void> {
         data-testid="slot-validation-error"
         class="flex items-start gap-2 rounded-lg border border-destructive/50 bg-destructive/15 p-2.5 text-xs text-status-danger"
       >
-        <AlertTriangle class="h-4 w-4 shrink-0 text-status-danger mt-0.5" />
+        <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-status-danger" aria-hidden="true" />
         <div class="space-y-1">
           <p v-for="(issue, idx) in validationIssues" :key="`${issue.code}-${idx}`">
             {{ issue.message }}
@@ -614,7 +645,7 @@ async function handleSubmit(): Promise<void> {
         data-testid="dialog-delete-slot-btn"
         @click="handleDelete"
       >
-        <Trash2 class="h-3.5 w-3.5" />
+        <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
         {{ deleting ? 'Deleting...' : confirmDelete ? 'Confirm Delete' : 'Delete' }}
       </Button>
       <Button type="button" variant="outline" size="sm" @click="emit('update:open', false)">

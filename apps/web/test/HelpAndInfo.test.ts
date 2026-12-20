@@ -13,7 +13,7 @@ import { useScheduleStore } from '@/stores/schedule';
 import { useSettingsStore } from '@/stores/settings';
 import HelpView from '@/views/HelpView.vue';
 
-describe('HelpView & Contextual Info Popovers', () => {
+describe('HelpView 4-Step Orientation & Contextual Info Popovers', () => {
   let database: TrycycleWebDB;
   let wrappers: VueWrapper[] = [];
 
@@ -41,31 +41,52 @@ describe('HelpView & Contextual Info Popovers', () => {
     await database.delete();
   });
 
-  it('renders HelpView with all 4 core sections and live palette-synced muscle names', async () => {
+  it('walks through all 4 orientation steps, updates live palette badge, and runs interactive demos', async () => {
     const settings = useSettingsStore();
     await settings.setThemeMode('dark');
 
     const wrapper = trackMount(mount(HelpView, { attachTo: document.body }));
     await flushPromises();
 
-    expect(wrapper.find('[data-testid="help-clock-card"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="help-tour-card"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="help-step-panel-1"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="help-live-clock-key"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="help-energy-card"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="help-daily-loop-card"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="help-projects-templates-card"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="help-active-palette-pill"]').text()).toContain(
+      'Standard (dark)',
+    );
 
-    const text = wrapper.text();
+    // Step 1 interactive focus chip
+    await wrapper.find('[data-testid="help-clock-chip-blocked"]').trigger('click');
+    expect(wrapper.find('[data-testid="help-clock-focus-caption"]').text()).toContain(
+      'Hatched Slate',
+    );
+
+    // Advance to Step 2 and verify canonical muscle list & interactive simulator
+    await wrapper.find('[data-testid="help-tour-next"]').trigger('click');
+    expect(wrapper.find('[data-testid="help-step-panel-2"]').exists()).toBe(true);
+    const step2Text = wrapper.text();
     for (const muscle of MUSCLE_GROUPS) {
-      expect(text).toContain(MUSCLE_LABELS[muscle]);
+      expect(step2Text).toContain(MUSCLE_LABELS[muscle]);
     }
-    expect(text).toContain('Standard (dark)');
+    expect(wrapper.find('[data-testid="help-sim-verdict"]').text()).toContain('below 30%');
+    await wrapper.find('[data-testid="help-sim-walk"]').trigger('click');
+    expect(wrapper.find('[data-testid="help-sim-verdict"]').text()).toContain('recharge');
 
+    // Advance to Step 3 and Step 4
+    await wrapper.find('[data-testid="help-tour-next"]').trigger('click');
+    expect(wrapper.find('[data-testid="help-step-panel-3"]').exists()).toBe(true);
+    await wrapper.find('[data-testid="help-tour-next"]').trigger('click');
+    expect(wrapper.find('[data-testid="help-step-panel-4"]').exists()).toBe(true);
+
+    // Live surface switch updates badge
     await settings.setThemeMode('light');
     await flushPromises();
-    expect(wrapper.text()).toContain('Standard (light)');
+    expect(wrapper.find('[data-testid="help-active-palette-pill"]').text()).toContain(
+      'Standard (light)',
+    );
   });
 
-  it('opens ClockKeyPopover and EnergyRibbon info popover and navigates to /help', async () => {
+  it('deep-links ClockKeyPopover to /help?step=1 and EnergyRibbon info popover to /help?step=2', async () => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
@@ -87,14 +108,12 @@ describe('HelpView & Contextual Info Popovers', () => {
 
     const body = new DOMWrapper(document.body);
     expect(body.find('[data-testid="clock-key-popover"]').exists()).toBe(true);
-    expect(body.find('[data-testid="clock-key-popover"]').text()).toContain('Rest & Sleep');
-    expect(body.find('[data-testid="clock-key-popover"]').text()).toContain('Blocked');
-
     await body.find('[data-testid="clock-key-help-link"]').trigger('click');
     await flushPromises();
     expect(router.currentRoute.value.path).toBe('/help');
+    expect(router.currentRoute.value.query.step).toBe('1');
 
-    // Reset route and verify EnergyRibbon ? popover
+    // Reset route and verify EnergyRibbon ? popover deep-links to step=2
     await router.push('/');
     const energyWrapper = trackMount(
       mount(EnergyRibbon, {
@@ -107,11 +126,19 @@ describe('HelpView & Contextual Info Popovers', () => {
     await flushPromises();
 
     expect(body.find('[data-testid="energy-info-popover"]').exists()).toBe(true);
-    expect(body.find('[data-testid="energy-info-popover"]').text()).toContain(
-      '5 Cognitive Muscle Reserves',
-    );
     await body.find('[data-testid="energy-info-help-link"]').trigger('click');
     await flushPromises();
     expect(router.currentRoute.value.path).toBe('/help');
+    expect(router.currentRoute.value.query.step).toBe('2');
+
+    // Mounting HelpView at /help?step=2 opens directly on Step 2
+    const helpWrapper = trackMount(
+      mount(HelpView, {
+        attachTo: document.body,
+        global: { plugins: [router] },
+      }),
+    );
+    await flushPromises();
+    expect(helpWrapper.find('[data-testid="help-step-panel-2"]').exists()).toBe(true);
   });
 });

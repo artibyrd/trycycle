@@ -58,7 +58,7 @@ export const MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
   default: {
     id: 'default',
     label: 'Standard',
-    description: 'High-contrast sky, violet, amber, emerald, and rose calibrated for dark UI.',
+    description: 'High-contrast sky, violet, rose, gold, and emerald calibrated for dark UI.',
     muscles: {
       analytical: {
         fill: '#38BDF8',
@@ -66,13 +66,19 @@ export const MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
         text: '#E0F2FE',
         mutedBg: 'rgba(56, 189, 248, 0.16)',
       },
-      creative: {
+      executive: {
         fill: '#C084FC',
         stroke: '#D8B4FE',
         text: '#F3E8FF',
         mutedBg: 'rgba(192, 132, 252, 0.16)',
       },
-      executive: {
+      social: {
+        fill: '#FB7185',
+        stroke: '#FDA4AF',
+        text: '#FFE4E6',
+        mutedBg: 'rgba(251, 113, 133, 0.16)',
+      },
+      creative: {
         fill: '#FBBF24',
         stroke: '#FDE68A',
         text: '#FEF3C7',
@@ -83,12 +89,6 @@ export const MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
         stroke: '#6EE7B7',
         text: '#D1FAE5',
         mutedBg: 'rgba(52, 211, 153, 0.16)',
-      },
-      social: {
-        fill: '#FB7185',
-        stroke: '#FDA4AF',
-        text: '#FFE4E6',
-        mutedBg: 'rgba(251, 113, 133, 0.16)',
       },
     },
     blocked: NEUTRAL_BLOCKED,
@@ -240,7 +240,7 @@ export const LIGHT_MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
     id: 'default',
     label: 'Standard',
     description:
-      'High-contrast cerulean, violet, ochre, pine, and crimson calibrated for light UI.',
+      'High-contrast cerulean, violet, crimson, ochre, and pine calibrated for light UI.',
     muscles: {
       analytical: {
         fill: '#0369A1',
@@ -248,13 +248,19 @@ export const LIGHT_MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
         text: '#082F49',
         mutedBg: 'rgba(3, 105, 161, 0.12)',
       },
-      creative: {
+      executive: {
         fill: '#7C3AED',
         stroke: '#5B21B6',
         text: '#2E1065',
         mutedBg: 'rgba(124, 58, 237, 0.12)',
       },
-      executive: {
+      social: {
+        fill: '#BE123C',
+        stroke: '#9F1239',
+        text: '#4C0519',
+        mutedBg: 'rgba(190, 18, 60, 0.12)',
+      },
+      creative: {
         fill: '#A16207',
         stroke: '#854D0E',
         text: '#422006',
@@ -265,12 +271,6 @@ export const LIGHT_MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
         stroke: '#065F46',
         text: '#022C22',
         mutedBg: 'rgba(4, 120, 87, 0.12)',
-      },
-      social: {
-        fill: '#BE123C',
-        stroke: '#9F1239',
-        text: '#4C0519',
-        mutedBg: 'rgba(190, 18, 60, 0.12)',
       },
     },
     blocked: LIGHT_BLOCKED,

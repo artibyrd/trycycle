@@ -15,7 +15,7 @@ const palette = computed(() => settingsStore.activePalette);
 function openHelpGuide(): void {
   open.value = false;
   if (router) {
-    void router.push('/help');
+    void router.push({ path: '/help', query: { step: '1' } });
   }
 }
 </script>
@@ -28,7 +28,7 @@ function openHelpGuide(): void {
     :side-offset="8"
     aria-label="Solar clock color and border key"
     test-id="clock-key-popover"
-    content-class="w-72"
+    content-class="w-80"
   >
     <template #trigger>
       <button
@@ -92,7 +92,7 @@ function openHelpGuide(): void {
               :style="{ backgroundColor: palette.muscles[muscle].fill }"
             />
           </span>
-          <span class="text-foreground font-medium">Active Work</span>
+          <span class="shrink-0 font-medium text-foreground whitespace-nowrap">Active Work</span>
           <span class="text-muted-foreground">· Colored by primary muscle</span>
         </div>
 

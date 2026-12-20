@@ -102,7 +102,7 @@ function toggleMuscle(muscle: MuscleGroup): void {
 function openHelpGuide(): void {
   infoOpen.value = false;
   if (router) {
-    void router.push('/help');
+    void router.push({ path: '/help', query: { step: '2' } });
   }
 }
 </script>

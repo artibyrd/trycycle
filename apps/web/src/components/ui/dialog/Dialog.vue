@@ -22,6 +22,22 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:open': [value: boolean];
 }>();
+
+function handleOpenAutoFocus(event: Event): void {
+  const target = event.currentTarget;
+  if (!(target instanceof HTMLElement)) {
+    return;
+  }
+  event.preventDefault();
+  const primaryField = target.querySelector<HTMLElement>(
+    'input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled])',
+  );
+  if (primaryField) {
+    primaryField.focus({ preventScroll: true });
+    return;
+  }
+  target.focus({ preventScroll: true });
+}
 </script>
 
 <template>
@@ -29,13 +45,21 @@ const emit = defineEmits<{
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs" />
       <DialogContent
+        tabindex="-1"
         :class="
           cn(
             'fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-card p-6 text-card-foreground shadow-2xl focus:outline-none max-h-[90vh] overflow-y-auto',
             props.contentClass,
           )
         "
+        @open-auto-focus="handleOpenAutoFocus"
       >
+        <div
+          v-if="$slots.accent"
+          class="pointer-events-none absolute inset-x-0 top-0 overflow-hidden rounded-t-xl"
+        >
+          <slot name="accent" />
+        </div>
         <div class="flex items-start justify-between gap-4">
           <div class="space-y-1">
             <DialogTitle class="text-lg font-semibold leading-none tracking-tight">
