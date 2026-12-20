@@ -1,5 +1,6 @@
 import {
   MINUTES_PER_DAY,
+  findOpenGaps,
   splitOvernightSpan,
   type DayTemplate,
   type ResolvedComparisonRing,
@@ -141,4 +142,28 @@ export function defaultRangeForGap(gap: TimeInterval): TimeInterval {
     return { ...DEFAULT_EMPTY_GAP_RANGE };
   }
   return { startMinute: gap.startMinute, endMinute: gap.endMinute };
+}
+
+/**
+ * Picks a conflict-free default range for "+ Add Slot": prefers 09:00–10:00 when open,
+ * otherwise takes the first open gap (>= 15m) capped to 60 minutes.
+ */
+export function defaultRangeForNewSlot(slots: readonly TemplateSlot[]): TimeInterval {
+  const gaps = findOpenGaps(slots, 15);
+  const prefersMorning = gaps.some(
+    (g) =>
+      g.startMinute <= DEFAULT_EMPTY_GAP_RANGE.startMinute &&
+      g.endMinute >= DEFAULT_EMPTY_GAP_RANGE.endMinute,
+  );
+  if (prefersMorning) {
+    return { ...DEFAULT_EMPTY_GAP_RANGE };
+  }
+  const firstGap = gaps[0];
+  if (!firstGap) {
+    return { ...DEFAULT_EMPTY_GAP_RANGE };
+  }
+  return {
+    startMinute: firstGap.startMinute,
+    endMinute: Math.min(firstGap.endMinute, firstGap.startMinute + 60),
+  };
 }

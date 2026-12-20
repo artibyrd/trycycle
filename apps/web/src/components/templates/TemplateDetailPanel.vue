@@ -9,7 +9,10 @@ import {
   type TimeInterval,
 } from '@trycycle/shared';
 import { AlertTriangle, Copy, Link2, Moon, Pencil, Plus, Trash2 } from 'lucide-vue-next';
-import { defaultRangeForGap } from '@/components/templates/templateClockAdapter';
+import {
+  defaultRangeForGap,
+  defaultRangeForNewSlot,
+} from '@/components/templates/templateClockAdapter';
 import TemplateClockOptionsPopover from '@/components/templates/TemplateClockOptionsPopover.vue';
 import TemplateClockView from '@/components/templates/TemplateClockView.vue';
 import TemplateSlotDialog from '@/components/templates/TemplateSlotDialog.vue';
@@ -230,7 +233,7 @@ async function confirmDelete(): Promise<void> {
 function openAddSlot(range: TimeInterval | null = null): void {
   slotDialogMode.value = 'create';
   editingSlot.value = null;
-  createSlotRange.value = range;
+  createSlotRange.value = range ?? defaultRangeForNewSlot(props.template.slots);
   slotDialogOpen.value = true;
 }
 

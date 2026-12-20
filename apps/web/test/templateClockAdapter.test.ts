@@ -7,6 +7,7 @@ import {
 } from '@trycycle/shared';
 import {
   defaultRangeForGap,
+  defaultRangeForNewSlot,
   summarizeTemplateMinutes,
   templateSlotsToClockBlocks,
   templateToComparisonRing,
@@ -159,5 +160,14 @@ describe('templateClockAdapter (Slice 1)', () => {
       startMinute: 420,
       endMinute: 540,
     });
+  });
+
+  it('picks a conflict-free default range for Add Slot when 09:00-10:00 is occupied', () => {
+    expect(defaultRangeForNewSlot([])).toEqual({ startMinute: 540, endMinute: 600 });
+    const workdaySlots: TemplateSlot[] = [
+      makeSlot({ id: 'sleep', label: 'Sleep', startMinute: 1380, endMinute: 420 }),
+      makeSlot({ id: 'work', label: 'Day Job', startMinute: 540, endMinute: 1020 }),
+    ];
+    expect(defaultRangeForNewSlot(workdaySlots)).toEqual({ startMinute: 420, endMinute: 480 });
   });
 });

@@ -15,10 +15,12 @@ const props = withDefaults(
     modelValue: StatVector;
     disabled?: boolean;
     compact?: boolean;
+    hidePresets?: boolean;
   }>(),
   {
     disabled: false,
     compact: false,
+    hidePresets: false,
   },
 );
 
@@ -130,7 +132,7 @@ function radioStyle(muscle: MuscleGroup, val: number): Record<string, string> | 
 
 <template>
   <div :class="cn('space-y-3', props.compact ? 'space-y-2' : 'space-y-3')">
-    <div class="space-y-1.5">
+    <div v-if="!props.hidePresets" class="space-y-1.5">
       <div class="text-xs font-medium text-muted-foreground">Activity Presets</div>
       <div class="flex flex-wrap gap-1.5">
         <button

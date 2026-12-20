@@ -135,13 +135,23 @@ describe('TemplatesView Clock View & Switcher', () => {
     await morningGap.trigger('click');
     await flushPromises();
 
-    // Dialog opens pre-filled to 420..540
+    // Dialog opens pre-filled to 420..540 with 5-muscle fine-tune matrix collapsed by default
     expect(
       (body.find('[data-testid="slot-start-select"]').element as HTMLSelectElement).value,
     ).toBe('420');
     expect((body.find('[data-testid="slot-end-select"]').element as HTMLSelectElement).value).toBe(
       '540',
     );
+    expect(body.find('[data-testid="slot-stat-editor-panel"]').exists()).toBe(false);
+
+    // 1-click preset updates energy summary; Fine-tune expands the 5-muscle matrix on demand
+    await body.find('[data-testid="slot-preset-workout"]').trigger('click');
+    await flushPromises();
+    expect(body.find('[data-testid="slot-stat-summary"]').text()).toContain('phys');
+
+    await body.find('[data-testid="toggle-stat-editor-btn"]').trigger('click');
+    await flushPromises();
+    expect(body.find('[data-testid="slot-stat-editor-panel"]').exists()).toBe(true);
 
     await body.find('[data-testid="slot-label-input"]').setValue('Morning Routine');
     await body.find('[data-testid="save-slot-btn"]').trigger('click');
