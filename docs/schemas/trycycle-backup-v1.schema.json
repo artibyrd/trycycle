@@ -1,0 +1,271 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://trycycle.app/schemas/trycycle-backup-v1.schema.json",
+  "title": "Trycycle Backup v1",
+  "description": "Portable JSON backup format for Trycycle v2 projects, stepping-stone tasks, named day templates, daily logs, time blocks, and optional display preferences.",
+  "type": "object",
+  "required": ["format", "schemaVersion", "exportedAt", "data"],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "trycycle-backup",
+      "description": "Format discriminator identifying Trycycle backup files."
+    },
+    "schemaVersion": {
+      "const": 1,
+      "type": "integer",
+      "description": "Backup schema major version."
+    },
+    "exportedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC timestamp when the backup was generated."
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "projects": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Project" }
+        },
+        "tasks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Task" }
+        },
+        "dayTemplates": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/DayTemplate" }
+        },
+        "dailyLogs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/DailyLog" }
+        },
+        "timeBlocks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/TimeBlock" }
+        }
+      }
+    },
+    "preferences": {
+      "type": ["object", "null"],
+      "required": ["paletteId", "location", "use24HourClock"],
+      "additionalProperties": false,
+      "properties": {
+        "paletteId": {
+          "type": "string",
+          "enum": ["default", "deuteranopia", "protanopia", "tritanopia"]
+        },
+        "location": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["name", "latitude", "longitude"],
+              "additionalProperties": false,
+              "properties": {
+                "name": { "type": "string", "minLength": 1 },
+                "country": { "type": "string", "minLength": 1 },
+                "latitude": { "type": "number", "minimum": -90, "maximum": 90 },
+                "longitude": { "type": "number", "minimum": -180, "maximum": 180 }
+              }
+            }
+          ]
+        },
+        "use24HourClock": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "IsoDateKey": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "NullableId": {
+      "type": ["string", "null"],
+      "minLength": 1
+    },
+    "StatVector": {
+      "type": "object",
+      "required": ["analytical", "creative", "executive", "physical", "social"],
+      "additionalProperties": false,
+      "properties": {
+        "analytical": { "type": "number", "minimum": -3, "maximum": 3 },
+        "creative": { "type": "number", "minimum": -3, "maximum": 3 },
+        "executive": { "type": "number", "minimum": -3, "maximum": 3 },
+        "physical": { "type": "number", "minimum": -3, "maximum": 3 },
+        "social": { "type": "number", "minimum": -3, "maximum": 3 }
+      }
+    },
+    "StatLevels": {
+      "type": "object",
+      "required": ["analytical", "creative", "executive", "physical", "social"],
+      "additionalProperties": false,
+      "properties": {
+        "analytical": { "type": "number", "minimum": 0, "maximum": 100 },
+        "creative": { "type": "number", "minimum": 0, "maximum": 100 },
+        "executive": { "type": "number", "minimum": 0, "maximum": 100 },
+        "physical": { "type": "number", "minimum": 0, "maximum": 100 },
+        "social": { "type": "number", "minimum": 0, "maximum": 100 }
+      }
+    },
+    "Project": {
+      "type": "object",
+      "required": ["id", "kind", "status", "title", "description", "createdAt", "updatedAt"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string", "enum": ["project", "recurring"] },
+        "status": { "type": "string", "enum": ["active", "paused", "backlog", "done"] },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "deletedAt": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "Task": {
+      "type": "object",
+      "required": [
+        "id",
+        "projectId",
+        "title",
+        "notes",
+        "leftOffNote",
+        "size",
+        "statProfile",
+        "prerequisites",
+        "done",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "projectId": { "type": "string", "minLength": 1 },
+        "title": { "type": "string" },
+        "notes": { "type": "string" },
+        "leftOffNote": { "type": "string" },
+        "size": { "type": "string", "enum": ["S", "M", "L"] },
+        "statProfile": { "$ref": "#/$defs/StatVector" },
+        "prerequisites": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "done": { "type": "boolean" },
+        "recurrenceCadence": {
+          "type": ["string", "null"],
+          "enum": ["daily", "weekly", "custom", null]
+        },
+        "customCadenceDays": {
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "deletedAt": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "TemplateSlot": {
+      "type": "object",
+      "required": ["id", "label", "role", "strictness", "startMinute", "endMinute", "statProfile"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string" },
+        "role": { "type": "string", "enum": ["blocked", "routine", "project", "rest"] },
+        "strictness": { "type": "string", "enum": ["fixed", "flexible"] },
+        "startMinute": { "type": "integer", "minimum": 0, "maximum": 1439 },
+        "endMinute": { "type": "integer", "minimum": 0, "maximum": 1440 },
+        "taskId": { "$ref": "#/$defs/NullableId" },
+        "projectId": { "$ref": "#/$defs/NullableId" },
+        "statProfile": { "$ref": "#/$defs/StatVector" }
+      }
+    },
+    "DayTemplate": {
+      "type": "object",
+      "required": ["id", "name", "weekdays", "slots", "updatedAt"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "weekdays": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0, "maximum": 6 }
+        },
+        "slots": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/TemplateSlot" }
+        },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "deletedAt": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "TimeBlock": {
+      "type": "object",
+      "required": [
+        "id",
+        "date",
+        "label",
+        "role",
+        "strictness",
+        "startMinute",
+        "endMinute",
+        "status",
+        "statProfile",
+        "updatedAt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "date": { "$ref": "#/$defs/IsoDateKey" },
+        "label": { "type": "string" },
+        "role": { "type": "string", "enum": ["blocked", "routine", "project", "rest"] },
+        "strictness": { "type": "string", "enum": ["fixed", "flexible"] },
+        "startMinute": { "type": "integer", "minimum": 0, "maximum": 1439 },
+        "endMinute": { "type": "integer", "minimum": 0, "maximum": 1440 },
+        "status": { "type": "string", "enum": ["planned", "done", "skipped"] },
+        "taskId": { "$ref": "#/$defs/NullableId" },
+        "projectId": { "$ref": "#/$defs/NullableId" },
+        "statProfile": { "$ref": "#/$defs/StatVector" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "deletedAt": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "DailyLog": {
+      "type": "object",
+      "required": [
+        "id",
+        "date",
+        "isTemplateOverride",
+        "morningStats",
+        "morningCheckedIn",
+        "eveningReconciled",
+        "updatedAt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "date": { "$ref": "#/$defs/IsoDateKey" },
+        "templateId": { "$ref": "#/$defs/NullableId" },
+        "isTemplateOverride": { "type": "boolean" },
+        "morningStats": { "$ref": "#/$defs/StatLevels" },
+        "morningCheckedIn": { "type": "boolean" },
+        "eveningReconciled": { "type": "boolean" },
+        "endingStats": {
+          "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/StatLevels" }]
+        },
+        "morningPlanSnapshot": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "array", "items": { "$ref": "#/$defs/TimeBlock" } }
+          ]
+        },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "deletedAt": { "type": ["string", "null"], "format": "date-time" }
+      }
+    }
+  }
+}
