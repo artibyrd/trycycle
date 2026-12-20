@@ -135,9 +135,29 @@ describe('SettingsView Reorganization & Backup/Restore Flow', () => {
     const wrapper = trackMount(mount(SettingsView, { attachTo: document.body }));
     await flushPromises();
 
+    expect(wrapper.find('[data-testid="settings-theme-card"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="settings-palette-card"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="settings-clock-solar-card"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="settings-sync-card"]').exists()).toBe(true);
+
+    // Verify card order: Appearance -> Clock & Solar Sky -> Color Vision Palette -> Sync & Backups
+    const orderedTestIds = wrapper
+      .findAll('[data-testid]')
+      .map((el) => el.attributes('data-testid'))
+      .filter((id) =>
+        [
+          'settings-theme-card',
+          'settings-clock-solar-card',
+          'settings-palette-card',
+          'settings-sync-card',
+        ].includes(id ?? ''),
+      );
+    expect(orderedTestIds).toEqual([
+      'settings-theme-card',
+      'settings-clock-solar-card',
+      'settings-palette-card',
+      'settings-sync-card',
+    ]);
 
     const countsText = wrapper.find('[data-testid="backup-local-counts"]').text();
     expect(countsText).toContain('1 project');

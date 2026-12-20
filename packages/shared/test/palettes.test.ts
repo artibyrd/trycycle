@@ -157,4 +157,22 @@ describe('LIGHT_MUSCLE_PALETTES light-cockpit readability & CVD separation', () 
       expect(MUSCLE_SHORT_LABELS[muscle].toLowerCase()).not.toBe('anal');
     }
   });
+
+  it('keeps Deep Twilight Indigo rest and Architectural Slate blocked legible and distinct from physical on both surfaces', () => {
+    for (const id of PALETTE_IDS) {
+      const dark = getPalette(id, 'dark');
+      expect(contrastRatio(dark.rest.text, DARK_CARD_BG)).toBeGreaterThanOrEqual(10);
+      expect(contrastRatio(dark.blocked.text, DARK_CARD_BG)).toBeGreaterThanOrEqual(10);
+      expect(dark.rest.fill).not.toBe(dark.muscles.physical.fill);
+      expect(dark.rest.fill).not.toBe(dark.blocked.fill);
+
+      const light = getPalette(id, 'light');
+      expect(contrastRatio(light.rest.fill, LIGHT_CARD_BG)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(light.blocked.fill, LIGHT_CARD_BG)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(light.rest.text, LIGHT_CARD_BG)).toBeGreaterThanOrEqual(10);
+      expect(contrastRatio(light.blocked.text, LIGHT_CARD_BG)).toBeGreaterThanOrEqual(10);
+      expect(light.rest.fill).not.toBe(light.muscles.physical.fill);
+      expect(light.rest.fill).not.toBe(light.blocked.fill);
+    }
+  });
 });

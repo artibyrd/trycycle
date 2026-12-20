@@ -10,6 +10,7 @@ import {
 import { AlertTriangle, Sun, Sunset, X } from 'lucide-vue-next';
 import { formatClockMinute } from '@/components/clock/clockFace';
 import { useDonutClock } from '@/components/clock/useDonutClock';
+import ClockKeyPopover from '@/components/shared/ClockKeyPopover.vue';
 import {
   summarizeTemplateMinutes,
   templateSlotsToClockBlocks,
@@ -228,6 +229,7 @@ function hoveredLinkLabel(taskId: string | null, projectId: string | null): stri
           }}</strong>
         </span>
       </template>
+      <ClockKeyPopover />
     </div>
 
     <!-- Active Comparison Ring Pill -->

@@ -68,7 +68,7 @@ function swatchForRoleLens(role: BlockRole, palette: MusclePalette): ColorSwatch
     case 'routine':
       return palette.muscles.executive;
     case 'rest':
-      return palette.muscles.physical;
+      return palette.rest;
   }
 }
 
@@ -107,7 +107,9 @@ export function resolveBlockVisualStyle(
   } else if (block.status === 'done') {
     opacity = 0.96;
   } else if (lens === 'hybrid' && block.role === 'blocked') {
-    opacity = 0.72;
+    opacity = 0.78;
+  } else if (lens === 'hybrid' && block.role === 'rest') {
+    opacity = 0.82;
   }
 
   return {

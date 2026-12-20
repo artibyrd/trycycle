@@ -7,6 +7,7 @@ import {
   Cloud,
   CloudOff,
   FolderKanban,
+  HelpCircle,
   Monitor,
   Moon,
   RefreshCw,
@@ -52,6 +53,7 @@ function isNavActive(to: string): boolean {
 }
 
 const currentPageTitle = computed(() => {
+  if (route.path === '/help') return 'Help';
   const match = navItems.find((item) => isNavActive(item.to));
   return match?.label ?? 'Trycycle';
 });
@@ -197,8 +199,24 @@ const themeTooltip = computed(() => {
         </nav>
       </div>
 
-      <!-- Quiet Rail Utilities: Solar Theme Cycler + Ambient Sync Popover -->
+      <!-- Quiet Rail Utilities: Help Guide + Solar Theme Cycler + Ambient Sync Popover -->
       <div class="flex flex-col items-center gap-2">
+        <RouterLink
+          to="/help"
+          title="Help & Guide"
+          aria-label="Help & Guide"
+          :aria-current="route.path === '/help' ? 'page' : undefined"
+          data-testid="rail-help-link"
+          class="flex h-9 w-9 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          :class="
+            route.path === '/help'
+              ? 'border-primary/40 bg-primary/15 text-primary'
+              : 'border-border/80 bg-surface-inset text-muted-foreground hover:border-primary/40 hover:bg-accent hover:text-foreground'
+          "
+        >
+          <HelpCircle class="h-4 w-4" />
+        </RouterLink>
+
         <button
           type="button"
           :title="themeTooltip"
@@ -297,6 +315,21 @@ const themeTooltip = computed(() => {
         </div>
 
         <div class="flex items-center gap-1.5">
+          <RouterLink
+            to="/help"
+            title="Help & Guide"
+            aria-label="Help & Guide"
+            data-testid="mobile-help-link"
+            class="inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            :class="
+              route.path === '/help'
+                ? 'bg-primary/15 text-primary'
+                : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+            "
+          >
+            <HelpCircle class="h-4 w-4" />
+          </RouterLink>
+
           <button
             type="button"
             :title="themeTooltip"

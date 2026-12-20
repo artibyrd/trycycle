@@ -36,17 +36,17 @@ export interface MusclePalette {
 }
 
 const NEUTRAL_BLOCKED: ColorSwatch = {
-  fill: '#64748B',
-  stroke: '#CBD5E1',
+  fill: '#495160',
+  stroke: '#9BA5B8',
   text: '#F1F5F9',
-  mutedBg: 'rgba(100, 116, 139, 0.24)',
+  mutedBg: 'rgba(73, 81, 96, 0.26)',
 };
 
 const NEUTRAL_REST: ColorSwatch = {
-  fill: '#2DD4BF',
-  stroke: '#5EEAD4',
-  text: '#CCFBF1',
-  mutedBg: 'rgba(45, 212, 191, 0.16)',
+  fill: '#2F406B',
+  stroke: '#6F88C4',
+  text: '#DBEAFE',
+  mutedBg: 'rgba(47, 64, 107, 0.24)',
 };
 
 /**
@@ -132,12 +132,7 @@ export const MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
       },
     },
     blocked: NEUTRAL_BLOCKED,
-    rest: {
-      fill: '#94A3B8',
-      stroke: '#CBD5E1',
-      text: '#F1F5F9',
-      mutedBg: 'rgba(148, 163, 184, 0.18)',
-    },
+    rest: NEUTRAL_REST,
   },
   protanopia: {
     id: 'protanopia',
@@ -177,12 +172,7 @@ export const MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
       },
     },
     blocked: NEUTRAL_BLOCKED,
-    rest: {
-      fill: '#94A3B8',
-      stroke: '#CBD5E1',
-      text: '#F1F5F9',
-      mutedBg: 'rgba(148, 163, 184, 0.18)',
-    },
+    rest: NEUTRAL_REST,
   },
   tritanopia: {
     id: 'tritanopia',
@@ -222,27 +212,22 @@ export const MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
       },
     },
     blocked: NEUTRAL_BLOCKED,
-    rest: {
-      fill: '#A1A1AA',
-      stroke: '#D4D4D8',
-      text: '#F4F4F5',
-      mutedBg: 'rgba(161, 161, 170, 0.18)',
-    },
+    rest: NEUTRAL_REST,
   },
 };
 
 const LIGHT_BLOCKED: ColorSwatch = {
-  fill: '#525B6B',
-  stroke: '#334155',
+  fill: '#5A6373',
+  stroke: '#363D4A',
   text: '#0F172A',
-  mutedBg: 'rgba(82, 91, 107, 0.14)',
+  mutedBg: 'rgba(90, 99, 115, 0.14)',
 };
 
 const LIGHT_REST: ColorSwatch = {
-  fill: '#0F766E',
-  stroke: '#115E59',
-  text: '#042F2E',
-  mutedBg: 'rgba(15, 118, 110, 0.12)',
+  fill: '#3E5082',
+  stroke: '#283761',
+  text: '#172554',
+  mutedBg: 'rgba(62, 80, 130, 0.14)',
 };
 
 /**
@@ -329,12 +314,7 @@ export const LIGHT_MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
       },
     },
     blocked: LIGHT_BLOCKED,
-    rest: {
-      fill: '#475569',
-      stroke: '#334155',
-      text: '#0F172A',
-      mutedBg: 'rgba(71, 85, 105, 0.12)',
-    },
+    rest: LIGHT_REST,
   },
   protanopia: {
     id: 'protanopia',
@@ -374,12 +354,7 @@ export const LIGHT_MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
       },
     },
     blocked: LIGHT_BLOCKED,
-    rest: {
-      fill: '#475569',
-      stroke: '#334155',
-      text: '#0F172A',
-      mutedBg: 'rgba(71, 85, 105, 0.12)',
-    },
+    rest: LIGHT_REST,
   },
   tritanopia: {
     id: 'tritanopia',
@@ -419,12 +394,7 @@ export const LIGHT_MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
       },
     },
     blocked: LIGHT_BLOCKED,
-    rest: {
-      fill: '#52525B',
-      stroke: '#3F3F46',
-      text: '#18181B',
-      mutedBg: 'rgba(82, 82, 91, 0.12)',
-    },
+    rest: LIGHT_REST,
   },
 };
 

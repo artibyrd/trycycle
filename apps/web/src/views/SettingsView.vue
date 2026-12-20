@@ -117,7 +117,7 @@ async function selectThemeMode(mode: ThemeMode): Promise<void> {
     <header>
       <h1 class="text-xl font-bold tracking-tight">Settings</h1>
       <p class="text-xs text-muted-foreground mt-0.5">
-        Appearance &amp; solar theme, color-vision palette, clock &amp; solar sky, sync, and
+        Appearance &amp; solar theme, clock &amp; solar sky, color-vision palette, sync, and
         backups.
       </p>
     </header>
@@ -187,63 +187,6 @@ async function selectThemeMode(mode: ThemeMode): Promise<void> {
             Active surface: <strong class="capitalize">{{ settingsStore.resolvedTheme }}</strong>
           </span>
         </div>
-      </CardContent>
-    </Card>
-
-    <!-- Card 2: Color Vision Palette (balanced 2x2 grid) -->
-    <Card data-testid="settings-palette-card">
-      <CardHeader>
-        <CardTitle class="flex items-center gap-2">
-          <Palette aria-hidden="true" class="h-4 w-4 text-primary" />
-          Color Vision Palette
-        </CardTitle>
-        <CardDescription>
-          Adjust the 5-muscle color swatches across the donut clock and energy bars.
-        </CardDescription>
-      </CardHeader>
-      <CardContent class="grid gap-2.5 sm:grid-cols-2">
-        <button
-          v-for="id in PALETTE_IDS"
-          :key="id"
-          type="button"
-          :aria-pressed="settingsStore.paletteId === id"
-          class="w-full text-left rounded-lg border p-3 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          :class="
-            settingsStore.paletteId === id
-              ? 'border-primary bg-primary/10'
-              : 'border-border hover:bg-accent/60'
-          "
-          @click="selectPalette(id)"
-        >
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-medium text-sm">{{ previewPalettes[id].label }}</span>
-            <Badge v-if="settingsStore.paletteId === id" variant="secondary" class="text-[10px]">
-              Active
-            </Badge>
-          </div>
-          <p class="text-xs text-muted-foreground mt-1">
-            {{ previewPalettes[id].description }}
-          </p>
-          <div class="mt-2.5 flex flex-wrap gap-1.5">
-            <span
-              v-for="(swatch, key) in previewPalettes[id].muscles"
-              :key="key"
-              class="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize"
-              :style="{
-                backgroundColor: swatch.mutedBg,
-                borderColor: swatch.fill,
-                color: swatch.text,
-              }"
-            >
-              <span
-                aria-hidden="true"
-                class="h-2 w-2 rounded-full shrink-0"
-                :style="{ backgroundColor: swatch.fill }"
-              />
-              {{ key }}
-            </span>
-          </div>
-        </button>
       </CardContent>
     </Card>
 
@@ -457,7 +400,64 @@ async function selectThemeMode(mode: ThemeMode): Promise<void> {
       </CardContent>
     </Card>
 
-    <!-- Card 3: Session, Delta Sync & Portable Backups -->
+    <!-- Card 3: Color Vision Palette (balanced 2x2 grid) -->
+    <Card data-testid="settings-palette-card">
+      <CardHeader>
+        <CardTitle class="flex items-center gap-2">
+          <Palette aria-hidden="true" class="h-4 w-4 text-primary" />
+          Color Vision Palette
+        </CardTitle>
+        <CardDescription>
+          Adjust the 5-muscle color swatches across the donut clock and energy bars.
+        </CardDescription>
+      </CardHeader>
+      <CardContent class="grid gap-2.5 sm:grid-cols-2">
+        <button
+          v-for="id in PALETTE_IDS"
+          :key="id"
+          type="button"
+          :aria-pressed="settingsStore.paletteId === id"
+          class="w-full text-left rounded-lg border p-3 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          :class="
+            settingsStore.paletteId === id
+              ? 'border-primary bg-primary/10'
+              : 'border-border hover:bg-accent/60'
+          "
+          @click="selectPalette(id)"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-medium text-sm">{{ previewPalettes[id].label }}</span>
+            <Badge v-if="settingsStore.paletteId === id" variant="secondary" class="text-[10px]">
+              Active
+            </Badge>
+          </div>
+          <p class="text-xs text-muted-foreground mt-1">
+            {{ previewPalettes[id].description }}
+          </p>
+          <div class="mt-2.5 flex flex-wrap gap-1.5">
+            <span
+              v-for="(swatch, key) in previewPalettes[id].muscles"
+              :key="key"
+              class="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize"
+              :style="{
+                backgroundColor: swatch.mutedBg,
+                borderColor: swatch.fill,
+                color: swatch.text,
+              }"
+            >
+              <span
+                aria-hidden="true"
+                class="h-2 w-2 rounded-full shrink-0"
+                :style="{ backgroundColor: swatch.fill }"
+              />
+              {{ key }}
+            </span>
+          </div>
+        </button>
+      </CardContent>
+    </Card>
+
+    <!-- Card 4: Session, Delta Sync & Portable Backups -->
     <SessionSyncBackupCard />
   </div>
 </template>
