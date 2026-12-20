@@ -1,89 +1,191 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { RouterLink } from 'vue-router';
-import { getTaskBlockingStatus, type StatLevels } from '@trycycle/shared';
+import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
+import { routeLocationKey, routerKey } from 'vue-router';
 import {
-  CalendarDays,
-  Check,
-  FolderKanban,
-  ListTodo,
-  Moon,
-  RefreshCw,
-  RotateCcw,
-  Sparkles,
-  Sun,
-  Wand2,
-} from 'lucide-vue-next';
+  createStatLevels,
+  findOpenGaps,
+  getEligibleTasks,
+  rankTasksForGap,
+  type ComparisonRingPreset,
+  type MuscleGroup,
+  type StatLevels,
+  type TimeBlock,
+  type TimeInterval,
+} from '@trycycle/shared';
+import { ChevronLeft, ChevronRight, PanelRight, Plus } from 'lucide-vue-next';
 import DonutClockView from '@/components/clock/DonutClockView.vue';
 import EveningWrapUpDialog from '@/components/daily/EveningWrapUpDialog.vue';
 import MorningCheckInDialog from '@/components/daily/MorningCheckInDialog.vue';
 import PlanDraftDialog from '@/components/daily/PlanDraftDialog.vue';
-import RpgSidebar from '@/components/dashboard/RpgSidebar.vue';
-import { Badge } from '@/components/ui/badge';
+import BlockDetailPopover from '@/components/schedule/BlockDetailPopover.vue';
+import BlockFormDialog from '@/components/schedule/BlockFormDialog.vue';
+import GapSuggestionsPopover from '@/components/schedule/GapSuggestionsPopover.vue';
+import DayInsightsDrawer from '@/components/today/DayInsightsDrawer.vue';
+import EnergyRibbon from '@/components/today/EnergyRibbon.vue';
+import TodayNowPill from '@/components/today/TodayNowPill.vue';
+import TodayOptionsPopover from '@/components/today/TodayOptionsPopover.vue';
+import TodayTimelineList from '@/components/today/TodayTimelineList.vue';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useProjectsStore } from '@/stores/projects';
 import { formatLocalIsoDate, useScheduleStore } from '@/stores/schedule';
-import { useSyncStore } from '@/stores/sync';
-import { useTemplatesStore } from '@/stores/templates';
+import { useSettingsStore } from '@/stores/settings';
+import { useUiStore } from '@/stores/ui';
+import { resolveTodayFocusCue, type TodayFocusActionId } from '@/utils/todayFocus';
+
+const props = withDefaults(
+  defineProps<{
+    currentMinute?: number;
+  }>(),
+  {
+    currentMinute: undefined,
+  },
+);
+
+const route = inject(routeLocationKey, null);
+const router = inject(routerKey, null);
 
 const projectsStore = useProjectsStore();
-const templatesStore = useTemplatesStore();
 const scheduleStore = useScheduleStore();
-const syncStore = useSyncStore();
+const settingsStore = useSettingsStore();
+const uiStore = useUiStore();
 
+const todayView = ref<'clock' | 'list'>(route?.query?.view === 'list' ? 'list' : 'clock');
+const activeComparisonPresets = ref<ComparisonRingPreset[]>([]);
+const highlightedMuscle = ref<MuscleGroup | null>(null);
 const previewStats = ref<StatLevels | null>(null);
-const stampingFromCard = ref(false);
+const morningDismissed = ref(false);
+const nowActionBusy = ref(false);
+
 const morningDialogOpen = ref(false);
 const eveningDialogOpen = ref(false);
 const planDialogOpen = ref(false);
 const planDialogMode = ref<'auto-fill' | 'replan'>('auto-fill');
+const addBlockDialogOpen = ref(false);
+const addBlockRange = ref<TimeInterval | null>(null);
+const editingBlock = ref<TimeBlock | null>(null);
+const blockFormMode = ref<'create' | 'edit'>('create');
+const inspectBlockId = ref<string | null>(null);
+const inspectOpen = ref(false);
+const focusGap = ref<TimeInterval | null>(null);
+const focusGapOpen = ref(false);
 
-const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
-
-const selectedDateStr = computed(() => scheduleStore.selectedDate);
-const isTodaySelected = computed(() => selectedDateStr.value === formatLocalIsoDate());
-const selectedDailyLog = computed(() => scheduleStore.getDailyLog(selectedDateStr.value));
-
-const taskReadinessSummary = computed(() => {
-  const activeProjectIds = new Set(projectsStore.activeProjects.map((p) => p.id));
-  const allVisibleTasks = projectsStore.visibleTasks;
-  let ready = 0;
-  let blocked = 0;
-  let done = 0;
-
-  for (const task of allVisibleTasks) {
-    if (!activeProjectIds.has(task.projectId)) {
-      continue;
-    }
-    if (task.done) {
-      done++;
-      continue;
-    }
-    const status = getTaskBlockingStatus(allVisibleTasks, task.id);
-    if (status.isBlocked) {
-      blocked++;
-    } else {
-      ready++;
-    }
-  }
-
-  return { ready, blocked, done };
+const liveNowMs = ref(Date.now());
+let clockTimer: ReturnType<typeof setInterval> | null = null;
+onMounted(() => {
+  clockTimer = setInterval(() => {
+    liveNowMs.value = Date.now();
+  }, 60_000);
+});
+onUnmounted(() => {
+  if (clockTimer !== null) clearInterval(clockTimer);
 });
 
+watch(
+  () => route?.query?.view,
+  (q) => {
+    if (q === 'list' || q === 'clock') {
+      todayView.value = q;
+    }
+  },
+);
+
+const selectedDateStr = computed(() => scheduleStore.selectedDate);
+const todayDateStr = computed(() => formatLocalIsoDate(new Date(liveNowMs.value)));
+const isTodaySelected = computed(() => selectedDateStr.value === todayDateStr.value);
+const resolvedNowMinute = computed(() => {
+  if (props.currentMinute !== undefined) return props.currentMinute;
+  const d = new Date(liveNowMs.value);
+  return d.getHours() * 60 + d.getMinutes();
+});
+
+const dayBlocks = computed(() => scheduleStore.blocksForDate(selectedDateStr.value));
+const selectedDailyLog = computed(() => scheduleStore.getDailyLog(selectedDateStr.value));
 const selectedResolved = computed(() =>
   scheduleStore.resolvedTemplateForDate(selectedDateStr.value),
 );
 
-const overrideSelectValue = computed(() => {
-  if (selectedResolved.value.source !== 'override') {
-    return '__default__';
-  }
-  return selectedResolved.value.template?.id ?? '__none__';
+const tasksById = computed(() => new Map(projectsStore.visibleTasks.map((t) => [t.id, t])));
+const projectsById = computed(() => new Map(projectsStore.visibleProjects.map((p) => [p.id, p])));
+
+const topGapSuggestion = computed(() => {
+  if (!isTodaySelected.value || dayBlocks.value.length === 0) return null;
+  const openGaps = findOpenGaps(dayBlocks.value, 15);
+  const gap = openGaps.find(
+    (g) => resolvedNowMinute.value >= g.startMinute && resolvedNowMinute.value < g.endMinute,
+  );
+  if (!gap) return null;
+
+  const eligible = getEligibleTasks(
+    projectsStore.visibleProjects,
+    projectsStore.visibleTasks,
+    scheduleStore.visibleTimeBlocks,
+    selectedDateStr.value,
+  );
+  if (eligible.length === 0) return null;
+
+  const ranked = rankTasksForGap({
+    tasks: eligible,
+    projects: projectsStore.visibleProjects,
+    todayBlocks: dayBlocks.value,
+    blocksHistory: scheduleStore.visibleTimeBlocks,
+    morningStats: selectedDailyLog.value?.morningStats ?? createStatLevels(100),
+    gapStartMinute: gap.startMinute,
+    gapEndMinute: gap.endMinute,
+    nowIso: new Date(liveNowMs.value).toISOString(),
+    todayDate: selectedDateStr.value,
+  });
+  const top = ranked[0];
+  if (!top) return null;
+  return {
+    taskTitle: top.task.title,
+    projectTitle: top.project.title,
+    bonusPoints: top.breakdown.contextSavingBonus,
+  };
 });
 
-function handlePreviewStats(stats: StatLevels | null): void {
-  previewStats.value = stats;
+const focusCue = computed(() =>
+  resolveTodayFocusCue({
+    selectedDate: selectedDateStr.value,
+    todayDate: todayDateStr.value,
+    nowMinute: resolvedNowMinute.value,
+    use24HourClock: settingsStore.use24HourClock,
+    blocks: dayBlocks.value,
+    dailyLog: selectedDailyLog.value,
+    resolvedTemplate: selectedResolved.value,
+    tasksById: tasksById.value,
+    projectsById: projectsById.value,
+    topGapSuggestion: topGapSuggestion.value,
+    morningDismissed: morningDismissed.value,
+  }),
+);
+
+const inspectedBlock = computed<TimeBlock | null>(
+  () => dayBlocks.value.find((b) => b.id === inspectBlockId.value) ?? null,
+);
+
+function setTodayView(mode: 'clock' | 'list'): void {
+  todayView.value = mode;
+  if (router && route && route.path === '/') {
+    const nextQuery = { ...route.query };
+    if (mode === 'list') nextQuery.view = 'list';
+    else delete nextQuery.view;
+    void router.replace({ query: nextQuery });
+  }
+}
+
+function handleDateInput(event: Event): void {
+  const val = (event.target as HTMLInputElement).value;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+    scheduleStore.setSelectedDate(val);
+  }
+}
+
+function toggleComparisonPreset(preset: ComparisonRingPreset): void {
+  if (activeComparisonPresets.value.includes(preset)) {
+    activeComparisonPresets.value = activeComparisonPresets.value.filter((p) => p !== preset);
+  } else if (activeComparisonPresets.value.length < 3) {
+    activeComparisonPresets.value = [...activeComparisonPresets.value, preset];
+  }
 }
 
 function openPlanDialog(mode: 'auto-fill' | 'replan'): void {
@@ -91,274 +193,284 @@ function openPlanDialog(mode: 'auto-fill' | 'replan'): void {
   planDialogOpen.value = true;
 }
 
-async function handleSelectedOverrideChange(event: Event): Promise<void> {
-  const select = event.target as HTMLSelectElement;
-  const val = select.value;
-  if (val === '__default__') {
-    await scheduleStore.clearDateTemplateOverride(selectedDateStr.value);
-    return;
-  }
-  if (val === '__none__' || val === '') {
-    await scheduleStore.setDateTemplateOverride(selectedDateStr.value, null);
-    return;
-  }
-  await scheduleStore.setDateTemplateOverride(selectedDateStr.value, val);
+function openCreateBlock(range: TimeInterval | null = null): void {
+  blockFormMode.value = 'create';
+  editingBlock.value = null;
+  addBlockRange.value = range;
+  addBlockDialogOpen.value = true;
 }
 
-async function handleResetSelectedOverride(): Promise<void> {
-  await scheduleStore.clearDateTemplateOverride(selectedDateStr.value);
+function openEditBlock(block: TimeBlock): void {
+  inspectOpen.value = false;
+  blockFormMode.value = 'edit';
+  editingBlock.value = block;
+  addBlockRange.value = null;
+  addBlockDialogOpen.value = true;
 }
 
-async function handleQuickStamp(): Promise<void> {
-  if (!selectedResolved.value.template) return;
-  stampingFromCard.value = true;
-  try {
-    await scheduleStore.stampTemplateForDate(selectedDateStr.value);
-  } finally {
-    stampingFromCard.value = false;
+async function handleFocusAction(actionId: TodayFocusActionId): Promise<void> {
+  switch (actionId) {
+    case 'morning-checkin':
+      morningDialogOpen.value = true;
+      return;
+    case 'evening-wrapup':
+      eveningDialogOpen.value = true;
+      return;
+    case 'dismiss-morning':
+      morningDismissed.value = true;
+      return;
+    case 'go-today':
+      scheduleStore.setSelectedDate(todayDateStr.value);
+      return;
+    case 'add-block':
+      openCreateBlock();
+      return;
+    case 'auto-fill':
+      openPlanDialog('auto-fill');
+      return;
+    case 'replan':
+      openPlanDialog('replan');
+      return;
+    case 'stamp-template':
+      if (!selectedResolved.value.template) return;
+      nowActionBusy.value = true;
+      try {
+        await scheduleStore.stampTemplateForDate(selectedDateStr.value);
+      } finally {
+        nowActionBusy.value = false;
+      }
+      return;
+    case 'toggle-block-done':
+      if (!focusCue.value.activeBlock) return;
+      nowActionBusy.value = true;
+      try {
+        const nextStatus = focusCue.value.activeBlock.status === 'done' ? 'planned' : 'done';
+        await scheduleStore.setBlockStatus(focusCue.value.activeBlock.id, nextStatus);
+      } finally {
+        nowActionBusy.value = false;
+      }
+      return;
+    case 'inspect-block':
+      if (!focusCue.value.activeBlock) return;
+      inspectBlockId.value = focusCue.value.activeBlock.id;
+      inspectOpen.value = true;
+      return;
+    case 'fill-gap':
+      if (!focusCue.value.activeGap) return;
+      focusGap.value = focusCue.value.activeGap;
+      focusGapOpen.value = true;
+      return;
   }
 }
 </script>
 
 <template>
-  <div class="space-y-5">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight">Cockpit Dashboard</h1>
-        <p class="text-sm text-muted-foreground">
-          Local-first 24-hour energy cockpit &amp; 5-muscle fatigue engine.
-        </p>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <Badge variant="outline">Milestone 4</Badge>
-        <Button as-child size="sm" variant="secondary">
-          <RouterLink to="/agenda" class="inline-flex items-center gap-1.5">
-            <ListTodo class="h-3.5 w-3.5" />
-            Time Scroll
-          </RouterLink>
-        </Button>
-        <Button as-child size="sm" variant="outline">
-          <RouterLink to="/projects">Projects</RouterLink>
-        </Button>
-        <Button as-child size="sm" variant="outline">
-          <RouterLink to="/templates">Day Templates</RouterLink>
-        </Button>
-      </div>
-    </div>
-
-    <!-- Daily Loop Action Toolbar -->
-    <div
-      data-testid="dashboard-daily-loop-toolbar"
-      class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card/70 px-3.5 py-2.5"
-    >
-      <div class="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          size="sm"
-          :variant="selectedDailyLog?.morningCheckedIn ? 'outline' : 'default'"
-          data-testid="dashboard-morning-checkin-btn"
-          @click="morningDialogOpen = true"
+  <div class="mx-auto w-full max-w-[760px] space-y-3.5" data-testid="today-sanctuary-view">
+    <!-- Single-Row Quiet Day Bar -->
+    <header class="flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <div
+          class="inline-flex items-center gap-0.5 rounded-lg border border-border bg-card/70 p-0.5"
         >
-          <Check v-if="selectedDailyLog?.morningCheckedIn" class="h-3.5 w-3.5 text-emerald-400" />
-          <Sun v-else class="h-3.5 w-3.5" />
-          Morning Check-In
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            class="h-7 w-7"
+            aria-label="Previous day"
+            data-testid="clock-prev-day-btn"
+            @click="scheduleStore.shiftSelectedDate(-1)"
+          >
+            <ChevronLeft class="h-4 w-4" />
+          </Button>
+          <input
+            type="date"
+            :value="selectedDateStr"
+            aria-label="Selected schedule date"
+            data-testid="clock-date-input"
+            class="h-7 bg-transparent px-1.5 text-xs font-semibold text-foreground focus:outline-none tabular-nums"
+            @change="handleDateInput"
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            class="h-7 w-7"
+            aria-label="Next day"
+            data-testid="clock-next-day-btn"
+            @click="scheduleStore.shiftSelectedDate(1)"
+          >
+            <ChevronRight class="h-4 w-4" />
+          </Button>
+        </div>
+
+        <Button
+          v-if="!isTodaySelected"
+          type="button"
+          variant="outline"
+          size="sm"
+          class="h-7 px-2 text-xs"
+          data-testid="clock-today-btn"
+          @click="scheduleStore.setSelectedDate(todayDateStr)"
+        >
+          Today
         </Button>
+
+        <span
+          v-if="selectedResolved.template"
+          class="hidden sm:inline-flex items-center gap-1.5 pl-1 text-xs text-muted-foreground"
+          data-testid="today-bar-template-label"
+        >
+          <span
+            v-if="selectedResolved.source === 'override'"
+            class="h-1.5 w-1.5 rounded-full bg-amber-400"
+            title="Template override active"
+          />
+          <span>{{ selectedResolved.template.name }}</span>
+        </span>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <!-- Clock | List Segmented Switch (WCAG 1.4.1 shape + contrast) -->
+        <div
+          class="inline-flex items-center rounded-lg border border-border bg-card/80 p-0.5"
+          role="tablist"
+          aria-label="Today view mode"
+        >
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="todayView === 'clock'"
+            data-testid="today-view-clock-tab"
+            class="relative rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            :class="
+              todayView === 'clock'
+                ? 'bg-accent text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-[2px] after:rounded-full after:bg-primary'
+                : 'text-muted-foreground hover:text-foreground'
+            "
+            @click="setTodayView('clock')"
+          >
+            Clock
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="todayView === 'list'"
+            data-testid="today-view-list-tab"
+            class="relative rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            :class="
+              todayView === 'list'
+                ? 'bg-accent text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-[2px] after:rounded-full after:bg-primary'
+                : 'text-muted-foreground hover:text-foreground'
+            "
+            @click="setTodayView('list')"
+          >
+            List
+          </button>
+        </div>
 
         <Button
           type="button"
           size="sm"
           variant="secondary"
-          data-testid="dashboard-autofill-btn"
-          @click="openPlanDialog('auto-fill')"
+          class="h-8 px-2.5 text-xs"
+          data-testid="clock-add-block-btn"
+          @click="openCreateBlock()"
         >
-          <Wand2 class="h-3.5 w-3.5" />
-          Auto-Fill Open Slots
+          <Plus class="h-3.5 w-3.5" />
+          Add
         </Button>
 
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          data-testid="dashboard-resuggest-btn"
-          @click="openPlanDialog('replan')"
-        >
-          <RefreshCw class="h-3.5 w-3.5" />
-          Re-Suggest Rest of Day
-        </Button>
-
-        <Button
-          type="button"
-          size="sm"
-          :variant="selectedDailyLog?.eveningReconciled ? 'outline' : 'secondary'"
-          data-testid="dashboard-evening-wrapup-btn"
-          @click="eveningDialogOpen = true"
-        >
-          <Check v-if="selectedDailyLog?.eveningReconciled" class="h-3.5 w-3.5 text-emerald-400" />
-          <Moon v-else class="h-3.5 w-3.5" />
-          Evening Wrap-Up
-        </Button>
-      </div>
-
-      <span class="text-xs text-muted-foreground tabular-nums">
-        Daily Loop · {{ selectedDateStr }}
-      </span>
-    </div>
-
-    <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px] items-start">
-      <!-- Hero Interactive 24-Hour Concentric Donut Clock -->
-      <DonutClockView @preview-stats="handlePreviewStats" />
-
-      <!-- Cockpit Sidebar -->
-      <div class="space-y-4">
-        <RpgSidebar
+        <TodayOptionsPopover
           :date="selectedDateStr"
-          :preview-stats="previewStats"
+          :active-comparison-presets="activeComparisonPresets"
+          @toggle-ring="toggleComparisonPreset"
           @open-morning="morningDialogOpen = true"
           @open-evening="eveningDialogOpen = true"
+          @open-plan="openPlanDialog"
         />
 
-        <!-- Selected Day's Resolved Template -->
-        <Card data-testid="dashboard-today-template-card">
-          <CardHeader class="pb-3">
-            <CardTitle class="flex items-center gap-2 text-base">
-              <CalendarDays class="h-4 w-4 text-primary" />
-              {{ isTodaySelected ? "Today's Template" : "Selected Day's Template" }}
-            </CardTitle>
-            <CardDescription>
-              {{ selectedDateStr }} ({{ WEEKDAY_SHORT[selectedResolved.weekday] }})
-            </CardDescription>
-          </CardHeader>
-          <CardContent class="space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span
-                class="text-base font-semibold text-foreground truncate"
-                data-testid="dashboard-today-template-name"
-              >
-                {{ selectedResolved.template?.name ?? 'No template' }}
-              </span>
-
-              <Badge
-                v-if="selectedResolved.source === 'override'"
-                variant="warning"
-                data-testid="dashboard-today-template-source"
-              >
-                Override active
-              </Badge>
-              <Badge
-                v-else-if="selectedResolved.source === 'weekday-default'"
-                variant="success"
-                data-testid="dashboard-today-template-source"
-              >
-                Weekday default
-              </Badge>
-              <Badge v-else variant="outline" data-testid="dashboard-today-template-source">
-                No template
-              </Badge>
-            </div>
-
-            <p class="text-xs text-muted-foreground">
-              <template v-if="selectedResolved.template">
-                {{ selectedResolved.template.slots.length }}
-                {{ selectedResolved.template.slots.length === 1 ? 'slot' : 'slots' }} configured
-              </template>
-              <template v-else> Assign a weekday default or pick a quick override below. </template>
-            </p>
-
-            <div class="flex items-center gap-2">
-              <label for="dashboard-override-select" class="sr-only">
-                Quick override for selected day
-              </label>
-              <select
-                id="dashboard-override-select"
-                data-testid="dashboard-override-select"
-                :value="overrideSelectValue"
-                class="h-8 w-full rounded-md border border-border bg-card px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                @change="handleSelectedOverrideChange"
-              >
-                <option value="__default__" :disabled="selectedResolved.source !== 'override'">
-                  {{
-                    selectedResolved.source === 'override'
-                      ? 'Revert to weekday default'
-                      : 'Quick override...'
-                  }}
-                </option>
-                <option value="__none__">No template (override empty)</option>
-                <option
-                  v-for="tpl in templatesStore.visibleTemplates"
-                  :key="tpl.id"
-                  :value="tpl.id"
-                >
-                  {{ tpl.name }}
-                </option>
-              </select>
-
-              <Button
-                v-if="selectedResolved.source === 'override'"
-                variant="outline"
-                size="sm"
-                class="h-8 px-2 shrink-0"
-                title="Reset day to weekday default"
-                data-testid="dashboard-reset-override-btn"
-                @click="handleResetSelectedOverride"
-              >
-                <RotateCcw class="h-3.5 w-3.5" />
-              </Button>
-            </div>
-
-            <Button
-              v-if="selectedResolved.template"
-              type="button"
-              size="sm"
-              variant="secondary"
-              class="w-full h-8 text-xs"
-              data-testid="dashboard-stamp-template-btn"
-              :disabled="stampingFromCard"
-              @click="handleQuickStamp"
-            >
-              <Sparkles class="h-3.5 w-3.5" />
-              Stamp {{ selectedResolved.template.name }}
-            </Button>
-          </CardContent>
-        </Card>
-
-        <!-- Active Projects & Ready/Blocked Tasks -->
-        <Card data-testid="dashboard-projects-card">
-          <CardHeader class="pb-3">
-            <CardTitle class="flex items-center gap-2 text-base">
-              <FolderKanban class="h-4 w-4 text-primary" />
-              Active Projects
-            </CardTitle>
-            <CardDescription>Stepping-stone readiness across active projects</CardDescription>
-          </CardHeader>
-          <CardContent class="space-y-3">
-            <div class="flex items-baseline justify-between">
-              <span class="text-3xl font-bold" data-testid="dashboard-active-projects-count">
-                {{ projectsStore.activeProjects.length }}
-              </span>
-              <span class="text-xs text-muted-foreground">
-                {{ projectsStore.visibleProjects.length }} total
-              </span>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2">
-              <Badge variant="success" data-testid="dashboard-ready-tasks-badge">
-                {{ taskReadinessSummary.ready }} Ready
-              </Badge>
-              <Badge variant="warning" data-testid="dashboard-blocked-tasks-badge">
-                {{ taskReadinessSummary.blocked }} Blocked
-              </Badge>
-            </div>
-
-            <p class="text-xs text-muted-foreground">
-              {{ taskReadinessSummary.done }} completed · {{ syncStore.pendingCount }} pending sync
-            </p>
-          </CardContent>
-        </Card>
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          class="h-8 w-8"
+          title="Day Insights & Telemetry"
+          aria-label="Open day insights drawer"
+          :aria-expanded="uiStore.insightsDrawerOpen"
+          data-testid="today-insights-btn"
+          @click="uiStore.toggleInsightsDrawer()"
+        >
+          <PanelRight class="h-4 w-4" />
+        </Button>
       </div>
+    </header>
+
+    <!-- Single Contextual "Now" Focus Pill -->
+    <TodayNowPill :cue="focusCue" :busy="nowActionBusy" @action="handleFocusAction" />
+
+    <!-- Primary Centered Stage (Clock or Quiet List) -->
+    <div v-if="todayView === 'clock'">
+      <DonutClockView
+        embedded
+        :active-comparison-presets="activeComparisonPresets"
+        :highlighted-muscle="highlightedMuscle"
+        @update:active-comparison-presets="activeComparisonPresets = $event"
+        @preview-stats="previewStats = $event"
+      />
+    </div>
+    <div v-else>
+      <TodayTimelineList
+        :date="selectedDateStr"
+        :highlighted-muscle="highlightedMuscle"
+        :active-block-id="focusCue.activeBlock?.id ?? null"
+        :show-empty-banner="false"
+        @preview-stats="previewStats = $event"
+      />
     </div>
 
+    <!-- Horizontal 5-Muscle Energy Ribbon (Single-Track Now + EOD Tick) -->
+    <EnergyRibbon
+      v-model:highlighted-muscle="highlightedMuscle"
+      :date="selectedDateStr"
+      :preview-stats="previewStats"
+      :current-minute="props.currentMinute"
+    />
+
+    <!-- On-Demand Slide-Over Insights Drawer (Zero-Loss Secondary Telemetry) -->
+    <DayInsightsDrawer
+      v-model:open="uiStore.insightsDrawerOpen"
+      :date="selectedDateStr"
+      :preview-stats="previewStats"
+      @open-morning="morningDialogOpen = true"
+      @open-evening="eveningDialogOpen = true"
+    />
+
+    <!-- Existing Daily Loop & Schedule Dialogs -->
     <MorningCheckInDialog v-model:open="morningDialogOpen" :date="selectedDateStr" />
     <PlanDraftDialog v-model:open="planDialogOpen" :date="selectedDateStr" :mode="planDialogMode" />
     <EveningWrapUpDialog v-model:open="eveningDialogOpen" :date="selectedDateStr" />
+    <BlockFormDialog
+      v-model:open="addBlockDialogOpen"
+      :mode="blockFormMode"
+      :date="selectedDateStr"
+      :initial-block="editingBlock"
+      :initial-range="addBlockRange"
+      :existing-blocks="dayBlocks"
+    />
+    <BlockDetailPopover
+      v-model:open="inspectOpen"
+      :block="inspectedBlock"
+      @edit="openEditBlock"
+      @deleted="inspectBlockId = null"
+    />
+    <GapSuggestionsPopover
+      v-model:open="focusGapOpen"
+      :date="selectedDateStr"
+      :gap="focusGap"
+      @update:open="(v) => !v && (previewStats = null)"
+      @create-custom="openCreateBlock"
+      @preview-stats="previewStats = $event"
+    />
   </div>
 </template>

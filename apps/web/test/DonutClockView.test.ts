@@ -129,6 +129,7 @@ describe('DonutClockView & DashboardView (Slice 3.3)', () => {
     );
 
     const wrapper = trackMount(mount(DonutClockView, { attachTo: document.body }));
+    const body = new DOMWrapper(document.body);
     await flushPromises();
 
     // Default Hybrid lens: blocked arc is hatched with SVG pattern url
@@ -137,8 +138,12 @@ describe('DonutClockView & DashboardView (Slice 3.3)', () => {
     expect(arc.attributes('data-hatched')).toBe('true');
     expect(arc.attributes('fill')).toContain('url(#');
 
-    // Switch to Block Role lens
-    await wrapper.find('[data-testid="lens-btn-role"]').trigger('click');
+    // Open Day Options popover -> switch to Block Role lens
+    await wrapper.find('[data-testid="day-options-trigger-btn"]').trigger('click');
+    await vi.waitFor(() => {
+      expect(body.find('[data-testid="lens-btn-role"]').exists()).toBe(true);
+    });
+    await body.find('[data-testid="lens-btn-role"]').trigger('click');
     await flushPromises();
     arc = wrapper.find(`[data-testid="donut-arc-${dayJob.id}"]`);
     expect(arc.attributes('data-lens')).toBe('role');
@@ -146,7 +151,7 @@ describe('DonutClockView & DashboardView (Slice 3.3)', () => {
     expect(arc.attributes('fill')).not.toContain('url(#');
 
     // Switch to Muscle / Fatigue lens (uses analytical swatch #38BDF8 on default palette)
-    await wrapper.find('[data-testid="lens-btn-muscle"]').trigger('click');
+    await body.find('[data-testid="lens-btn-muscle"]').trigger('click');
     await flushPromises();
     arc = wrapper.find(`[data-testid="donut-arc-${dayJob.id}"]`);
     expect(arc.attributes('data-lens')).toBe('muscle');
@@ -175,18 +180,25 @@ describe('DonutClockView & DashboardView (Slice 3.3)', () => {
     );
 
     const wrapper = trackMount(mount(DonutClockView, { attachTo: document.body }));
+    const body = new DOMWrapper(document.body);
     await flushPromises();
 
     expect(wrapper.findAll('.comparison-ring')).toHaveLength(0);
 
+    // Open Day Options popover
+    await wrapper.find('[data-testid="day-options-trigger-btn"]').trigger('click');
+    await vi.waitFor(() => {
+      expect(body.find('[data-testid="save-morning-plan-btn"]').exists()).toBe(true);
+    });
+
     // Save morning plan snapshot
-    await wrapper.find('[data-testid="save-morning-plan-btn"]').trigger('click');
+    await body.find('[data-testid="save-morning-plan-btn"]').trigger('click');
     await flushPromises();
 
     // Toggle Template Baseline, Yesterday, and Morning Plan (3 outer rings)
-    await wrapper.find('[data-testid="ring-toggle-template-baseline"]').trigger('click');
-    await wrapper.find('[data-testid="ring-toggle-yesterday"]').trigger('click');
-    await wrapper.find('[data-testid="ring-toggle-morning-plan"]').trigger('click');
+    await body.find('[data-testid="ring-toggle-template-baseline"]').trigger('click');
+    await body.find('[data-testid="ring-toggle-yesterday"]').trigger('click');
+    await body.find('[data-testid="ring-toggle-morning-plan"]').trigger('click');
     await flushPromises();
 
     expect(wrapper.find('[data-testid="comparison-ring-template-baseline"]').exists()).toBe(true);
@@ -196,16 +208,16 @@ describe('DonutClockView & DashboardView (Slice 3.3)', () => {
 
     // 4th preset is disabled while 3 rings are active
     expect(
-      wrapper.find('[data-testid="ring-toggle-last-same-weekday"]').attributes('disabled'),
+      body.find('[data-testid="ring-toggle-last-same-weekday"]').attributes('disabled'),
     ).toBeDefined();
 
     // Un-toggle Yesterday removes that outer ring group cleanly
-    await wrapper.find('[data-testid="ring-toggle-yesterday"]').trigger('click');
+    await body.find('[data-testid="ring-toggle-yesterday"]').trigger('click');
     await flushPromises();
     expect(wrapper.find('[data-testid="comparison-ring-yesterday"]').exists()).toBe(false);
     expect(wrapper.findAll('.comparison-ring')).toHaveLength(2);
     expect(
-      wrapper.find('[data-testid="ring-toggle-last-same-weekday"]').attributes('disabled'),
+      body.find('[data-testid="ring-toggle-last-same-weekday"]').attributes('disabled'),
     ).toBeUndefined();
   });
 
@@ -418,8 +430,14 @@ describe('DonutClockView & DashboardView (Slice 3.3)', () => {
     const body = new DOMWrapper(document.body);
     await flushPromises();
 
-    // Hybrid legend includes Rest swatch
-    expect(wrapper.find('[data-testid="donut-lens-legend"]').text()).toContain('Rest');
+    // Hybrid legend inside Day Options popover includes Rest swatch
+    await wrapper.find('[data-testid="day-options-trigger-btn"]').trigger('click');
+    await vi.waitFor(() => {
+      expect(body.find('[data-testid="donut-lens-legend"]').exists()).toBe(true);
+    });
+    expect(body.find('[data-testid="donut-lens-legend"]').text()).toContain('Rest');
+    await wrapper.find('[data-testid="day-options-trigger-btn"]').trigger('click');
+    await flushPromises();
 
     const mockRect = () =>
       ({
@@ -547,16 +565,23 @@ describe('DonutClockView & DashboardView (Slice 3.3)', () => {
     await schedule.stampTemplateForDate('2026-06-10', '2026-06-10T07:00:00.000Z');
 
     const wrapper = trackMount(mount(DonutClockView, { attachTo: document.body }));
+    const body = new DOMWrapper(document.body);
     expect(wrapper.find('[data-testid="empty-day-banner"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="clock-clear-day-btn"]').text()).toContain('Clear Day');
+
+    // Open Day Options popover -> Clear Day with 2-click confirm
+    await wrapper.find('[data-testid="day-options-trigger-btn"]').trigger('click');
+    await vi.waitFor(() => {
+      expect(body.find('[data-testid="clock-clear-day-btn"]').exists()).toBe(true);
+    });
+    expect(body.find('[data-testid="clock-clear-day-btn"]').text()).toContain('Clear Day');
 
     // First click arms confirmation; blocks remain intact
-    await wrapper.find('[data-testid="clock-clear-day-btn"]').trigger('click');
-    expect(wrapper.find('[data-testid="clock-clear-day-btn"]').text()).toContain('Confirm Clear');
+    await body.find('[data-testid="clock-clear-day-btn"]').trigger('click');
+    expect(body.find('[data-testid="clock-clear-day-btn"]').text()).toContain('Confirm Clear');
     expect(schedule.blocksForDate('2026-06-10').length).toBeGreaterThan(0);
 
     // Second click clears all blocks and restores the empty-day banner
-    await wrapper.find('[data-testid="clock-clear-day-btn"]').trigger('click');
+    await body.find('[data-testid="clock-clear-day-btn"]').trigger('click');
     await vi.waitFor(() => {
       expect(wrapper.find('[data-testid="empty-day-banner"]').exists()).toBe(true);
     });

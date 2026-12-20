@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { getWeekdayForIsoDate, type DayTemplate } from '@trycycle/shared';
-import { Calendar, Layers, Plus, RotateCcw, Sparkles } from 'lucide-vue-next';
+import { Calendar, ChevronDown, Plus, RotateCcw, Sparkles } from 'lucide-vue-next';
 import TemplateDetailPanel from '@/components/templates/TemplateDetailPanel.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -152,163 +152,161 @@ function handleTemplateDeleted(deletedId: string): void {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <!-- Header -->
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+  <div class="mx-auto max-w-5xl space-y-5">
+    <!-- Quiet Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-bold tracking-tight">Named Day Templates</h1>
-        <p class="text-sm text-muted-foreground">
-          Define recurring daily skeletons, map default weekdays, and apply 1-click per-date
-          overrides.
+        <h1 class="text-xl font-semibold tracking-tight">Day Templates</h1>
+        <p class="text-xs text-muted-foreground mt-0.5">
+          Reusable 24-hour skeletons mapped to your weekly rhythm.
         </p>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          data-testid="new-blank-template-btn"
-          @click="openCreateBlankDialog"
+      <Button
+        variant="secondary"
+        size="sm"
+        data-testid="new-blank-template-btn"
+        @click="openCreateBlankDialog"
+      >
+        <Plus class="h-4 w-4" />
+        Blank Template
+      </Button>
+    </header>
+
+    <!-- Slim Weekly Baseline Strip (Mon-Sun) -->
+    <div class="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-7">
+      <button
+        v-for="entry in baselineAssignments"
+        :key="entry.weekday"
+        type="button"
+        :data-testid="`baseline-day-${entry.weekday}`"
+        :disabled="!entry.template"
+        class="flex flex-col items-start gap-0.5 rounded-xl border px-3 py-2 text-left transition-colors"
+        :class="
+          entry.template
+            ? entry.template.id === selectedTemplateId
+              ? 'border-primary/50 bg-primary/10 cursor-pointer'
+              : 'border-border bg-card/60 hover:bg-accent/50 cursor-pointer'
+            : 'border-dashed border-border/60 bg-background/30 text-muted-foreground cursor-default'
+        "
+        @click="entry.template && (selectedTemplateId = entry.template.id)"
+      >
+        <span class="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          {{ entry.short }}
+        </span>
+        <span
+          class="w-full truncate text-xs font-medium"
+          :class="entry.template ? 'text-foreground' : 'text-muted-foreground italic'"
         >
-          <Plus class="h-4 w-4" />
-          Blank Template
-        </Button>
-      </div>
+          {{ entry.template ? entry.template.name : 'Unassigned' }}
+        </span>
+      </button>
     </div>
 
-    <!-- Weekly Baseline Strip (Mon-Sun) -->
-    <Card>
-      <CardHeader class="pb-3">
-        <CardTitle class="text-base flex items-center gap-2">
-          <Layers class="h-4 w-4 text-primary" />
-          Weekly Baseline Strip
-        </CardTitle>
-        <CardDescription>
-          Default Named Day Template assigned to each day of the week.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-          <button
-            v-for="entry in baselineAssignments"
-            :key="entry.weekday"
-            type="button"
-            :data-testid="`baseline-day-${entry.weekday}`"
-            :disabled="!entry.template"
-            class="flex flex-col items-start gap-1 rounded-lg border p-2.5 text-left transition-colors"
-            :class="
-              entry.template
-                ? entry.template.id === selectedTemplateId
-                  ? 'border-primary bg-primary/15 cursor-pointer'
-                  : 'border-border bg-background/60 hover:bg-accent cursor-pointer'
-                : 'border-dashed border-border/70 bg-background/30 text-muted-foreground cursor-default'
-            "
-            @click="entry.template && (selectedTemplateId = entry.template.id)"
+    <!-- Collapsible Per-Date Override Disclosure (primary overrides live in Today's Day Options) -->
+    <details
+      class="group rounded-xl border border-border bg-card/55 px-4 py-2.5"
+      data-testid="templates-override-disclosure"
+    >
+      <summary
+        class="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden"
+      >
+        <span class="inline-flex items-center gap-2">
+          <Calendar class="h-3.5 w-3.5 text-primary" />
+          <span>Override a specific calendar date</span>
+          <Badge
+            v-if="resolvedDateTemplate?.source === 'override'"
+            variant="warning"
+            class="text-[10px] py-0"
           >
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {{ entry.short }}
-            </span>
-            <span
-              class="w-full truncate text-xs font-medium"
-              :class="entry.template ? 'text-foreground' : 'text-muted-foreground italic'"
-            >
-              {{ entry.template ? entry.template.name : 'Unassigned' }}
-            </span>
-          </button>
+            Override active
+          </Badge>
+        </span>
+        <ChevronDown
+          class="h-3.5 w-3.5 transition-transform group-open:rotate-180"
+          aria-hidden="true"
+        />
+      </summary>
+
+      <div
+        class="mt-3 flex flex-col gap-3 border-t border-border/60 pt-3 lg:flex-row lg:items-center lg:justify-between"
+      >
+        <div class="flex flex-wrap items-center gap-2.5">
+          <label for="override-date" class="sr-only">Select date</label>
+          <input
+            id="override-date"
+            v-model="selectedDate"
+            data-testid="override-date-input"
+            type="date"
+            class="h-8 rounded-md border border-border bg-background px-2.5 font-mono text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+
+          <template v-if="resolvedDateTemplate">
+            <div class="flex flex-wrap items-center gap-2">
+              <span
+                class="text-xs font-semibold text-foreground"
+                data-testid="resolved-template-name"
+              >
+                {{ resolvedDateTemplate.template?.name ?? 'No template' }}
+              </span>
+
+              <Badge
+                v-if="resolvedDateTemplate.source === 'override'"
+                variant="warning"
+                data-testid="resolved-source-badge"
+              >
+                Override active
+              </Badge>
+              <Badge
+                v-else-if="resolvedDateTemplate.source === 'weekday-default'"
+                variant="success"
+                data-testid="resolved-source-badge"
+              >
+                Weekday default ({{ WEEKDAY_SHORT[resolvedDateTemplate.weekday] }})
+              </Badge>
+              <Badge v-else variant="outline" data-testid="resolved-source-badge">
+                No template
+              </Badge>
+            </div>
+          </template>
         </div>
-      </CardContent>
-    </Card>
 
-    <!-- Per-Date Override Bar -->
-    <Card>
-      <CardHeader class="pb-3">
-        <CardTitle class="text-base flex items-center gap-2">
-          <Calendar class="h-4 w-4 text-primary" />
-          Per-Date Override
-        </CardTitle>
-        <CardDescription>
-          Inspect or override the resolved template for any calendar date without altering weekly
-          defaults.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div class="flex flex-wrap items-center gap-3">
-            <label for="override-date" class="sr-only">Select date</label>
-            <input
-              id="override-date"
-              v-model="selectedDate"
-              data-testid="override-date-input"
-              type="date"
-              class="h-9 rounded-md border border-border bg-background px-3 font-mono text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
+        <div class="flex flex-wrap items-center gap-2">
+          <label for="override-template-select" class="sr-only">Override template</label>
+          <select
+            id="override-template-select"
+            data-testid="override-template-select"
+            :value="overrideSelectValue"
+            :disabled="!isValidSelectedDate"
+            class="h-8 min-w-[200px] rounded-md border border-border bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            @change="handleOverrideSelectChange"
+          >
+            <option value="__default__" :disabled="resolvedDateTemplate?.source !== 'override'">
+              {{
+                resolvedDateTemplate?.source === 'override'
+                  ? 'Revert to weekday default'
+                  : 'Choose 1-click override...'
+              }}
+            </option>
+            <option value="__none__">No template (override empty)</option>
+            <option v-for="tpl in templatesStore.visibleTemplates" :key="tpl.id" :value="tpl.id">
+              {{ tpl.name }}
+            </option>
+          </select>
 
-            <template v-if="resolvedDateTemplate">
-              <div class="flex flex-wrap items-center gap-2">
-                <span
-                  class="text-sm font-semibold text-foreground"
-                  data-testid="resolved-template-name"
-                >
-                  {{ resolvedDateTemplate.template?.name ?? 'No template' }}
-                </span>
-
-                <Badge
-                  v-if="resolvedDateTemplate.source === 'override'"
-                  variant="warning"
-                  data-testid="resolved-source-badge"
-                >
-                  Override active
-                </Badge>
-                <Badge
-                  v-else-if="resolvedDateTemplate.source === 'weekday-default'"
-                  variant="success"
-                  data-testid="resolved-source-badge"
-                >
-                  Weekday default ({{ WEEKDAY_SHORT[resolvedDateTemplate.weekday] }})
-                </Badge>
-                <Badge v-else variant="outline" data-testid="resolved-source-badge">
-                  No template
-                </Badge>
-              </div>
-            </template>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2">
-            <label for="override-template-select" class="sr-only">Override template</label>
-            <select
-              id="override-template-select"
-              data-testid="override-template-select"
-              :value="overrideSelectValue"
-              :disabled="!isValidSelectedDate"
-              class="h-9 min-w-[210px] rounded-md border border-border bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              @change="handleOverrideSelectChange"
-            >
-              <option value="__default__" :disabled="resolvedDateTemplate?.source !== 'override'">
-                {{
-                  resolvedDateTemplate?.source === 'override'
-                    ? 'Revert to weekday default'
-                    : 'Choose 1-click override...'
-                }}
-              </option>
-              <option value="__none__">No template (override empty)</option>
-              <option v-for="tpl in templatesStore.visibleTemplates" :key="tpl.id" :value="tpl.id">
-                {{ tpl.name }}
-              </option>
-            </select>
-
-            <Button
-              v-if="resolvedDateTemplate?.source === 'override'"
-              variant="outline"
-              size="sm"
-              data-testid="reset-override-btn"
-              @click="handleResetOverride"
-            >
-              <RotateCcw class="h-3.5 w-3.5" />
-              Reset to default
-            </Button>
-          </div>
+          <Button
+            v-if="resolvedDateTemplate?.source === 'override'"
+            variant="outline"
+            size="sm"
+            class="h-8 text-xs"
+            data-testid="reset-override-btn"
+            @click="handleResetOverride"
+          >
+            <RotateCcw class="h-3.5 w-3.5" />
+            Reset
+          </Button>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </details>
 
     <!-- Explicit Empty State -->
     <Card
@@ -343,47 +341,36 @@ function handleTemplateDeleted(deletedId: string): void {
       </CardContent>
     </Card>
 
-    <!-- Master-Detail Template Editor -->
-    <div v-else class="grid gap-6 lg:grid-cols-[320px_1fr] items-start">
-      <div class="space-y-2">
-        <div class="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Templates ({{ templatesStore.visibleTemplates.length }})
-        </div>
-        <div class="space-y-2">
-          <button
-            v-for="tpl in templatesStore.visibleTemplates"
-            :key="tpl.id"
-            type="button"
-            :data-testid="`template-list-item-${tpl.id}`"
-            class="w-full rounded-xl border p-3.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            :class="
-              tpl.id === selectedTemplateId
-                ? 'border-primary bg-primary/10'
-                : 'border-border bg-card hover:bg-accent/50'
-            "
-            @click="selectedTemplateId = tpl.id"
-          >
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-semibold text-sm text-foreground truncate">{{ tpl.name }}</span>
-              <Badge variant="secondary" class="shrink-0">
-                {{ tpl.slots.length }} {{ tpl.slots.length === 1 ? 'slot' : 'slots' }}
-              </Badge>
-            </div>
-            <div class="mt-2 flex flex-wrap gap-1">
-              <template v-if="tpl.weekdays.length > 0">
-                <Badge
-                  v-for="day in tpl.weekdays"
-                  :key="day"
-                  variant="outline"
-                  class="px-1.5 py-0 text-[10px]"
-                >
-                  {{ WEEKDAY_SHORT[day] }}
-                </Badge>
-              </template>
-              <span v-else class="text-[11px] text-muted-foreground"> No default weekdays </span>
-            </div>
-          </button>
-        </div>
+    <!-- Quiet Master-Detail Template Editor -->
+    <div v-else class="grid gap-6 lg:grid-cols-[260px_1fr] items-start">
+      <div class="space-y-1">
+        <button
+          v-for="tpl in templatesStore.visibleTemplates"
+          :key="tpl.id"
+          type="button"
+          :data-testid="`template-list-item-${tpl.id}`"
+          class="w-full rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          :class="
+            tpl.id === selectedTemplateId
+              ? 'border-primary/40 bg-primary/10'
+              : 'border-transparent hover:bg-accent/50'
+          "
+          @click="selectedTemplateId = tpl.id"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-medium text-sm text-foreground truncate">{{ tpl.name }}</span>
+            <span class="text-[11px] text-muted-foreground tabular-nums shrink-0">
+              {{ tpl.slots.length }}
+            </span>
+          </div>
+          <div class="mt-0.5 text-[11px] text-muted-foreground truncate">
+            {{
+              tpl.weekdays.length > 0
+                ? tpl.weekdays.map((d) => WEEKDAY_SHORT[d]).join(', ')
+                : 'Override only'
+            }}
+          </div>
+        </button>
       </div>
 
       <TemplateDetailPanel

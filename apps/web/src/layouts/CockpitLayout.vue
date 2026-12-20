@@ -7,7 +7,6 @@ import {
   Cloud,
   CloudOff,
   FolderKanban,
-  ListTodo,
   RefreshCw,
   Settings,
   UserCheck,
@@ -15,6 +14,7 @@ import {
 } from 'lucide-vue-next';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { PopoverMenu } from '@/components/ui/popover';
 import { useAuthStore } from '@/stores/auth';
 import { useSyncStore } from '@/stores/sync';
 
@@ -25,17 +25,29 @@ const syncStore = useSyncStore();
 interface NavItem {
   to: string;
   label: string;
-  shortLabel: string;
   icon: typeof Clock;
 }
 
 const navItems: NavItem[] = [
-  { to: '/', label: 'Dashboard', shortLabel: 'Clock', icon: Clock },
-  { to: '/projects', label: 'Projects', shortLabel: 'Projects', icon: FolderKanban },
-  { to: '/templates', label: 'Templates', shortLabel: 'Templates', icon: CalendarDays },
-  { to: '/agenda', label: 'Time Scroll', shortLabel: 'Scroll', icon: ListTodo },
-  { to: '/settings', label: 'Settings', shortLabel: 'Settings', icon: Settings },
+  { to: '/', label: 'Today', icon: Clock },
+  { to: '/projects', label: 'Projects', icon: FolderKanban },
+  { to: '/templates', label: 'Templates', icon: CalendarDays },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ];
+
+const isTodayRoute = computed(() => route.path === '/' || route.path === '/agenda');
+
+function isNavActive(to: string): boolean {
+  if (to === '/') {
+    return isTodayRoute.value;
+  }
+  return route.path === to;
+}
+
+const currentPageTitle = computed(() => {
+  const match = navItems.find((item) => isNavActive(item.to));
+  return match?.label ?? 'Trycycle';
+});
 
 const syncBadgeVariant = computed(() => {
   switch (syncStore.status) {
@@ -49,6 +61,28 @@ const syncBadgeVariant = computed(() => {
     default:
       return syncStore.pendingCount > 0 ? 'warning' : 'success';
   }
+});
+
+const syncNeedsAttention = computed(
+  () =>
+    !syncStore.isOnline ||
+    syncStore.status === 'offline' ||
+    syncStore.status === 'error' ||
+    syncStore.status === 'unauthorized' ||
+    syncStore.pendingCount > 0,
+);
+
+const syncDotClass = computed(() => {
+  if (syncStore.status === 'error' || syncStore.status === 'unauthorized') {
+    return 'bg-rose-400 ring-rose-400/25';
+  }
+  if (!syncStore.isOnline || syncStore.status === 'offline' || syncStore.pendingCount > 0) {
+    return 'bg-amber-400 ring-amber-400/25';
+  }
+  if (syncStore.status === 'syncing') {
+    return 'bg-sky-400 ring-sky-400/25 animate-pulse';
+  }
+  return 'bg-emerald-400 ring-emerald-400/20';
 });
 
 const syncStatusLabel = computed(() => {
@@ -89,123 +123,194 @@ async function handleManualSync(): Promise<void> {
 
 <template>
   <div class="min-h-screen bg-background text-foreground flex flex-col md:flex-row">
-    <!-- Desktop Sidebar -->
-    <aside class="hidden md:flex md:w-64 md:flex-col md:border-r md:border-border bg-card/60">
-      <div class="flex items-center justify-between px-5 py-5 border-b border-border">
-        <div class="flex items-center gap-2.5">
-          <div
-            class="h-8 w-8 rounded-lg bg-primary/15 border border-primary/40 flex items-center justify-center text-primary"
+    <!-- Desktop Slim 60px Icon Rail (Option B: Single-Stage Sanctuary) -->
+    <aside
+      aria-label="Primary navigation"
+      class="hidden md:flex md:w-[60px] md:shrink-0 md:flex-col md:items-center md:justify-between md:sticky md:top-0 md:h-screen md:border-r md:border-border bg-card/60 py-3.5 z-20"
+    >
+      <div class="flex flex-col items-center gap-3">
+        <RouterLink
+          to="/"
+          title="Trycycle — Today"
+          aria-label="Trycycle home"
+          class="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 border border-primary/35 text-primary transition-colors hover:bg-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Clock class="h-4 w-4" />
+        </RouterLink>
+
+        <nav class="flex flex-col items-center gap-1.5 pt-2" aria-label="Main sections">
+          <RouterLink
+            v-for="item in navItems"
+            :key="item.to"
+            :to="item.to"
+            :title="item.label"
+            :aria-label="item.label"
+            :aria-current="isNavActive(item.to) ? 'page' : undefined"
+            :data-testid="`rail-nav-${item.label.toLowerCase()}`"
+            class="relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            :class="
+              isNavActive(item.to)
+                ? 'bg-primary/15 text-primary'
+                : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+            "
           >
-            <Clock class="h-4 w-4" />
-          </div>
-          <div>
-            <span class="font-semibold tracking-tight text-sm block leading-none">Trycycle</span>
-            <span class="text-[11px] text-muted-foreground">24h Energy Cockpit</span>
-          </div>
-        </div>
+            <span
+              v-if="isNavActive(item.to)"
+              class="absolute -left-[10px] top-2 bottom-2 w-[3px] rounded-r-full bg-primary"
+              aria-hidden="true"
+            />
+            <component :is="item.icon" class="h-[18px] w-[18px]" />
+          </RouterLink>
+        </nav>
       </div>
 
-      <nav class="flex-1 px-3 py-4 space-y-1">
-        <RouterLink
-          v-for="item in navItems"
-          :key="item.to"
-          :to="item.to"
-          class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors"
-          :class="
-            route.path === item.to
-              ? 'bg-primary/15 text-primary'
-              : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-          "
+      <!-- Quiet Rail Utility: Ambient Sync Popover -->
+      <div class="flex flex-col items-center gap-2">
+        <PopoverMenu
+          side="right"
+          align="end"
+          :side-offset="12"
+          aria-label="Session and sync status"
+          test-id="sync-status-popover"
+          content-class="w-64"
         >
-          <component :is="item.icon" class="h-4 w-4 shrink-0" />
-          <span>{{ item.label }}</span>
-        </RouterLink>
-      </nav>
-
-      <!-- Live Auth & Sync Pill -->
-      <div class="p-4 border-t border-border space-y-2.5">
-        <div class="rounded-lg border border-border bg-background/70 p-3 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5 text-xs text-muted-foreground truncate">
-              <UserCheck
-                v-if="authStore.isAuthenticated"
-                class="h-3.5 w-3.5 text-emerald-400 shrink-0"
-              />
-              <UserX v-else class="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-              <span class="truncate">{{ authLabel }}</span>
-            </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              class="h-6 w-6 shrink-0"
-              title="Refresh auth & sync"
-              @click="handleManualSync"
+          <template #trigger>
+            <button
+              type="button"
+              :title="`${authLabel} · ${syncStatusLabel}`"
+              :aria-label="`Sync status: ${syncStatusLabel}`"
+              data-testid="rail-sync-btn"
+              class="relative flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <RefreshCw
-                class="h-3.5 w-3.5"
-                :class="{ 'animate-spin': syncStore.status === 'syncing' }"
+              <span
+                class="h-2.5 w-2.5 rounded-full ring-4 transition-colors"
+                :class="syncDotClass"
               />
-            </Button>
-          </div>
+              <span
+                v-if="syncStore.pendingCount > 0"
+                class="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-slate-950 tabular-nums"
+              >
+                {{ syncStore.pendingCount }}
+              </span>
+            </button>
+          </template>
 
-          <Badge :variant="syncBadgeVariant" class="w-full justify-center py-1">
-            <CloudOff
-              v-if="!syncStore.isOnline || syncStore.status === 'offline'"
-              class="h-3 w-3"
-            />
-            <Cloud v-else class="h-3 w-3" />
-            <span>{{ syncStatusLabel }}</span>
-          </Badge>
-        </div>
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 text-xs font-medium text-foreground truncate">
+                <UserCheck
+                  v-if="authStore.isAuthenticated"
+                  class="h-3.5 w-3.5 text-emerald-400 shrink-0"
+                />
+                <UserX v-else class="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <span class="truncate">{{ authLabel }}</span>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                class="h-7 w-7 shrink-0"
+                title="Refresh auth & sync"
+                data-testid="manual-sync-btn"
+                @click="handleManualSync"
+              >
+                <RefreshCw
+                  class="h-3.5 w-3.5"
+                  :class="{ 'animate-spin': syncStore.status === 'syncing' }"
+                />
+              </Button>
+            </div>
+
+            <Badge :variant="syncBadgeVariant" class="w-full justify-center py-1">
+              <CloudOff
+                v-if="!syncStore.isOnline || syncStore.status === 'offline'"
+                class="h-3 w-3"
+              />
+              <Cloud v-else class="h-3 w-3" />
+              <span>{{ syncStatusLabel }}</span>
+            </Badge>
+
+            <p class="text-[11px] text-muted-foreground">
+              Last synced: {{ syncStore.lastSyncedAt ?? 'Not yet synced' }}
+            </p>
+          </div>
+        </PopoverMenu>
       </div>
     </aside>
 
     <!-- Main Column -->
     <div class="flex-1 flex flex-col min-w-0 pb-16 md:pb-0">
-      <!-- Mobile Header -->
+      <!-- Mobile Compact Header (48px) -->
       <header
-        class="md:hidden sticky top-0 z-20 flex items-center justify-between px-4 py-3 border-b border-border bg-background/90 backdrop-blur"
+        class="md:hidden sticky top-0 z-20 flex h-12 items-center justify-between px-4 border-b border-border bg-background/90 backdrop-blur"
       >
         <div class="flex items-center gap-2">
           <Clock class="h-4 w-4 text-primary" />
-          <span class="font-semibold text-sm">Trycycle</span>
+          <span class="font-semibold text-sm tracking-tight">{{ currentPageTitle }}</span>
         </div>
 
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 cursor-pointer"
-          @click="handleManualSync"
-        >
-          <Badge :variant="syncBadgeVariant">
-            <CloudOff
-              v-if="!syncStore.isOnline || syncStore.status === 'offline'"
-              class="h-3 w-3"
-            />
-            <Cloud v-else class="h-3 w-3" />
-            <span>{{ syncStatusLabel }}</span>
-          </Badge>
-        </button>
+        <div class="flex items-center gap-1.5">
+          <PopoverMenu
+            side="bottom"
+            align="end"
+            aria-label="Session and sync status"
+            content-class="w-60"
+          >
+            <template #trigger>
+              <button
+                type="button"
+                :aria-label="`Sync status: ${syncStatusLabel}`"
+                class="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:bg-accent cursor-pointer"
+              >
+                <span class="h-2 w-2 rounded-full ring-3" :class="syncDotClass" />
+                <span v-if="syncNeedsAttention" class="text-[11px] font-medium text-foreground">
+                  {{ syncStatusLabel }}
+                </span>
+              </button>
+            </template>
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="truncate text-foreground font-medium">{{ authLabel }}</span>
+                <Button variant="ghost" size="icon" class="h-7 w-7" @click="handleManualSync">
+                  <RefreshCw
+                    class="h-3.5 w-3.5"
+                    :class="{ 'animate-spin': syncStore.status === 'syncing' }"
+                  />
+                </Button>
+              </div>
+              <Badge :variant="syncBadgeVariant" class="w-full justify-center py-1">
+                <span>{{ syncStatusLabel }}</span>
+              </Badge>
+            </div>
+          </PopoverMenu>
+        </div>
       </header>
 
       <!-- Route Content -->
-      <main class="flex-1 p-4 md:p-8 max-w-6xl w-full mx-auto">
+      <main class="flex-1 px-4 py-4 md:px-8 md:py-4 max-w-6xl w-full mx-auto">
         <slot />
       </main>
     </div>
 
-    <!-- Mobile Bottom Tab Bar -->
+    <!-- Mobile 4-Tab Bottom Navigation Bar -->
     <nav
-      class="md:hidden fixed bottom-0 inset-x-0 z-20 border-t border-border bg-card/95 backdrop-blur grid grid-cols-5"
+      aria-label="Mobile navigation"
+      class="md:hidden fixed bottom-0 inset-x-0 z-20 border-t border-border bg-card/95 backdrop-blur grid grid-cols-4"
     >
       <RouterLink
         v-for="item in navItems"
         :key="item.to"
         :to="item.to"
-        class="flex flex-col items-center justify-center py-2 text-[11px] font-medium transition-colors"
-        :class="route.path === item.to ? 'text-primary' : 'text-muted-foreground'"
+        :aria-current="isNavActive(item.to) ? 'page' : undefined"
+        class="relative flex flex-col items-center justify-center py-2 text-[11px] font-medium transition-colors"
+        :class="isNavActive(item.to) ? 'text-primary' : 'text-muted-foreground'"
       >
+        <span
+          v-if="isNavActive(item.to)"
+          class="absolute top-0 inset-x-5 h-[2px] rounded-b-full bg-primary"
+          aria-hidden="true"
+        />
         <component :is="item.icon" class="h-4 w-4 mb-0.5" />
-        <span>{{ item.shortLabel }}</span>
+        <span>{{ item.label }}</span>
       </RouterLink>
     </nav>
   </div>

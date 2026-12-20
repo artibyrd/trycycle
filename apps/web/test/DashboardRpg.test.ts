@@ -384,22 +384,30 @@ describe('RpgSidebar, DashboardView & AgendaView Daily Loop (Slice 4.4)', () => 
     const body = new DOMWrapper(document.body);
     await flushPromises();
 
-    // 1. Morning Check-In
-    await wrapper.find('[data-testid="dashboard-morning-checkin-btn"]').trigger('click');
+    const openDayOptions = async () => {
+      await wrapper.find('[data-testid="day-options-trigger-btn"]').trigger('click');
+      await vi.waitFor(() =>
+        expect(body.find('[data-testid="day-options-popover"]').exists()).toBe(true),
+      );
+    };
+
+    // 1. Morning Check-In via Day Options popover
+    await openDayOptions();
+    await body.find('[data-testid="dashboard-morning-checkin-btn"]').trigger('click');
     await vi.waitFor(() =>
       expect(body.find('[data-testid="morning-checkin-dialog"]').exists()).toBe(true),
     );
     await body.find('[data-testid="morning-submit-btn"]').trigger('click');
     await vi.waitFor(() => expect(schedule.getDailyLog('2026-06-10')?.morningCheckedIn).toBe(true));
     expect(schedule.blocksForDate('2026-06-10').length).toBeGreaterThanOrEqual(4);
-    expect(wrapper.find('[data-testid="rpg-morning-status-badge"]').text()).toBe('Done');
     await vi.waitFor(() =>
       expect(body.find('[data-testid="morning-checkin-dialog"]').exists()).toBe(false),
     );
 
-    // 2. Auto-Fill Open Slots
+    // 2. Auto-Fill Open Slots via Day Options popover
     const beforeFill = schedule.blocksForDate('2026-06-10').length;
-    await wrapper.find('[data-testid="dashboard-autofill-btn"]').trigger('click');
+    await openDayOptions();
+    await body.find('[data-testid="dashboard-autofill-btn"]').trigger('click');
     await vi.waitFor(() =>
       expect(body.find('[data-testid="plan-draft-dialog"]').exists()).toBe(true),
     );
@@ -414,7 +422,8 @@ describe('RpgSidebar, DashboardView & AgendaView Daily Loop (Slice 4.4)', () => 
 
     // 3. Re-Suggest Rest of Day (Cancel -> zero writes)
     const beforeReplan = schedule.blocksForDate('2026-06-10').length;
-    await wrapper.find('[data-testid="dashboard-resuggest-btn"]').trigger('click');
+    await openDayOptions();
+    await body.find('[data-testid="dashboard-resuggest-btn"]').trigger('click');
     await vi.waitFor(() =>
       expect(body.find('[data-testid="replan-include-flexible-toggle"]').exists()).toBe(true),
     );
@@ -424,8 +433,9 @@ describe('RpgSidebar, DashboardView & AgendaView Daily Loop (Slice 4.4)', () => 
     );
     expect(schedule.blocksForDate('2026-06-10')).toHaveLength(beforeReplan);
 
-    // 4. Evening Wrap-Up
-    await wrapper.find('[data-testid="dashboard-evening-wrapup-btn"]').trigger('click');
+    // 4. Evening Wrap-Up via Day Options popover -> verify completion badges inside Insights Drawer
+    await openDayOptions();
+    await body.find('[data-testid="dashboard-evening-wrapup-btn"]').trigger('click');
     await vi.waitFor(() =>
       expect(body.find('[data-testid="evening-wrapup-dialog"]').exists()).toBe(true),
     );
@@ -436,10 +446,19 @@ describe('RpgSidebar, DashboardView & AgendaView Daily Loop (Slice 4.4)', () => 
     await vi.waitFor(() =>
       expect(schedule.getDailyLog('2026-06-10')?.eveningReconciled).toBe(true),
     );
-    expect(wrapper.find('[data-testid="rpg-evening-status-badge"]').text()).toBe('Done');
+    await vi.waitFor(() =>
+      expect(body.find('[data-testid="evening-wrapup-dialog"]').exists()).toBe(false),
+    );
     expect(projects.visibleTasks.find((t) => t.id === taskA.id)?.leftOffNote).toBe(
       'All sidebar specs verified',
     );
+
+    await wrapper.find('[data-testid="today-insights-btn"]').trigger('click');
+    await vi.waitFor(() =>
+      expect(body.find('[data-testid="day-insights-drawer"]').exists()).toBe(true),
+    );
+    expect(body.find('[data-testid="rpg-morning-status-badge"]').text()).toBe('Done');
+    expect(body.find('[data-testid="rpg-evening-status-badge"]').text()).toBe('Done');
   });
 
   it('wires Auto-Fill and Re-Suggest buttons in AgendaView header toolbar to PlanDraftDialog', async () => {
@@ -478,7 +497,11 @@ describe('RpgSidebar, DashboardView & AgendaView Daily Loop (Slice 4.4)', () => 
     const body = new DOMWrapper(document.body);
     await flushPromises();
 
-    await wrapper.find('[data-testid="agenda-autofill-btn"]').trigger('click');
+    await wrapper.find('[data-testid="day-options-trigger-btn"]').trigger('click');
+    await vi.waitFor(() =>
+      expect(body.find('[data-testid="dashboard-autofill-btn"]').exists()).toBe(true),
+    );
+    await body.find('[data-testid="dashboard-autofill-btn"]').trigger('click');
     await vi.waitFor(() =>
       expect(body.find('[data-testid="plan-draft-dialog"]').exists()).toBe(true),
     );
@@ -490,7 +513,11 @@ describe('RpgSidebar, DashboardView & AgendaView Daily Loop (Slice 4.4)', () => 
       expect(body.find('[data-testid="plan-draft-dialog"]').exists()).toBe(false),
     );
 
-    await wrapper.find('[data-testid="agenda-resuggest-btn"]').trigger('click');
+    await wrapper.find('[data-testid="day-options-trigger-btn"]').trigger('click');
+    await vi.waitFor(() =>
+      expect(body.find('[data-testid="dashboard-resuggest-btn"]').exists()).toBe(true),
+    );
+    await body.find('[data-testid="dashboard-resuggest-btn"]').trigger('click');
     await vi.waitFor(() =>
       expect(body.find('[data-testid="replan-include-flexible-toggle"]').exists()).toBe(true),
     );

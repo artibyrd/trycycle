@@ -9,7 +9,6 @@ import {
 import { FolderKanban, FolderPlus, Repeat, Search } from 'lucide-vue-next';
 import ProjectDetailPanel from '@/components/projects/ProjectDetailPanel.vue';
 import ProjectFormDialog from '@/components/projects/ProjectFormDialog.vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
@@ -100,12 +99,12 @@ function projectTaskStats(project: Project): { total: number; ready: number; don
   return { total: tasks.length, ready, done };
 }
 
-function statusVariant(status: ProjectStatus): 'success' | 'warning' | 'secondary' | 'outline' {
-  const map: Record<ProjectStatus, 'success' | 'warning' | 'secondary' | 'outline'> = {
-    active: 'success',
-    paused: 'warning',
-    backlog: 'secondary',
-    done: 'outline',
+function statusDotClass(status: ProjectStatus): string {
+  const map: Record<ProjectStatus, string> = {
+    active: 'bg-emerald-400',
+    paused: 'bg-amber-400',
+    backlog: 'bg-slate-400',
+    done: 'bg-sky-400',
   };
   return map[status];
 }
@@ -138,21 +137,20 @@ function clearFilters(): void {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+  <div class="mx-auto max-w-5xl space-y-5">
+    <header class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-bold tracking-tight">Projects &amp; Stepping Stones</h1>
-        <p class="text-sm text-muted-foreground">
-          Break finite goals into prerequisite steps and manage recurring routines with 5-muscle
-          profiles.
+        <h1 class="text-xl font-semibold tracking-tight">Projects</h1>
+        <p class="text-xs text-muted-foreground mt-0.5">
+          Stepping-stone tasks and recurring routines, one project in focus at a time.
         </p>
       </div>
 
-      <Button type="button" data-testid="new-project-btn" @click="openCreateProject">
+      <Button type="button" size="sm" data-testid="new-project-btn" @click="openCreateProject">
         <FolderPlus class="h-4 w-4" />
         New Project
       </Button>
-    </div>
+    </header>
 
     <Card
       v-if="projectsStore.visibleProjects.length === 0"
@@ -180,69 +178,68 @@ function clearFilters(): void {
     </Card>
 
     <template v-else>
-      <div class="flex flex-col gap-3 rounded-xl border border-border bg-card/70 p-3.5">
-        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <!-- Lightweight Inline Filter Bar -->
+      <div class="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+        <div
+          class="flex flex-wrap items-center gap-1"
+          role="group"
+          aria-label="Filter by project status"
+        >
+          <button
+            v-for="pill in STATUS_FILTERS"
+            :key="pill.value"
+            type="button"
+            :aria-pressed="statusFilter === pill.value"
+            :class="
+              cn(
+                'rounded-full px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                statusFilter === pill.value
+                  ? 'bg-primary/15 text-primary'
+                  : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+              )
+            "
+            @click="statusFilter = pill.value"
+          >
+            {{ pill.label }}
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
           <div
-            class="flex flex-wrap items-center gap-1.5"
+            class="inline-flex rounded-lg border border-border bg-card/70 p-0.5"
             role="group"
-            aria-label="Filter by project status"
+            aria-label="Filter by project kind"
           >
             <button
-              v-for="pill in STATUS_FILTERS"
-              :key="pill.value"
+              v-for="opt in KIND_FILTERS"
+              :key="opt.value"
               type="button"
-              :aria-pressed="statusFilter === pill.value"
+              :aria-pressed="kindFilter === opt.value"
               :class="
                 cn(
-                  'rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  statusFilter === pill.value
-                    ? 'border-primary bg-primary/15 text-primary'
-                    : 'border-border bg-background/60 text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                  'rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer',
+                  kindFilter === opt.value
+                    ? 'bg-accent text-foreground'
+                    : 'text-muted-foreground hover:text-foreground',
                 )
               "
-              @click="statusFilter = pill.value"
+              @click="kindFilter = opt.value"
             >
-              {{ pill.label }}
+              {{ opt.label }}
             </button>
           </div>
 
-          <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div
-              class="inline-flex rounded-lg border border-border bg-background/60 p-0.5"
-              role="group"
-              aria-label="Filter by project kind"
-            >
-              <button
-                v-for="opt in KIND_FILTERS"
-                :key="opt.value"
-                type="button"
-                :aria-pressed="kindFilter === opt.value"
-                :class="
-                  cn(
-                    'rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer',
-                    kindFilter === opt.value
-                      ? 'bg-primary/20 text-primary'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )
-                "
-                @click="kindFilter = opt.value"
-              >
-                {{ opt.label }}
-              </button>
-            </div>
-
-            <div class="relative min-w-[220px]">
-              <Search
-                class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-              />
-              <input
-                v-model="searchQuery"
-                type="search"
-                aria-label="Search projects"
-                placeholder="Search projects..."
-                class="w-full rounded-lg border border-input bg-background pl-8 pr-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-              />
-            </div>
+          <div class="relative min-w-[200px] flex-1 sm:flex-initial">
+            <Search
+              class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+            />
+            <input
+              v-model="searchQuery"
+              type="search"
+              aria-label="Search projects"
+              placeholder="Search..."
+              class="h-8 w-full rounded-lg border border-border bg-card/70 pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+            />
           </div>
         </div>
       </div>
@@ -258,8 +255,8 @@ function clearFilters(): void {
         </CardContent>
       </Card>
 
-      <div v-else class="grid gap-6 lg:grid-cols-[340px_1fr] items-start">
-        <div class="space-y-2.5" role="list" aria-label="Projects list">
+      <div v-else class="grid gap-6 lg:grid-cols-[260px_1fr] items-start">
+        <div class="space-y-1" role="list" aria-label="Projects list">
           <button
             v-for="project in filteredProjects"
             :key="project.id"
@@ -268,34 +265,34 @@ function clearFilters(): void {
             :aria-current="selectedProject?.id === project.id ? 'true' : undefined"
             :class="
               cn(
-                'w-full rounded-xl border p-3.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'w-full rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 selectedProject?.id === project.id
-                  ? 'border-primary bg-primary/10 shadow-sm'
-                  : 'border-border bg-card hover:bg-accent/50',
+                  ? 'border-primary/40 bg-primary/10'
+                  : 'border-transparent hover:bg-accent/50',
               )
             "
             @click="selectedProjectId = project.id"
           >
-            <div class="flex items-start justify-between gap-2">
-              <span class="font-semibold text-sm text-foreground break-words">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium text-sm text-foreground truncate">
                 {{ project.title }}
               </span>
-              <Badge :variant="statusVariant(project.status)" class="shrink-0 capitalize">
-                {{ project.status }}
-              </Badge>
+              <span
+                class="h-2 w-2 rounded-full shrink-0"
+                :class="statusDotClass(project.status)"
+                :title="project.status"
+              />
             </div>
 
             <div
-              class="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
+              class="mt-1 flex items-center justify-between gap-2 text-[11px] text-muted-foreground"
             >
               <span class="inline-flex items-center gap-1 capitalize">
                 <Repeat v-if="project.kind === 'recurring'" class="h-3 w-3 text-primary" />
-                {{ project.kind }}
+                {{ project.kind }} · {{ project.status }}
               </span>
-              <span>
-                {{ projectTaskStats(project).ready }} ready ·
-                {{ projectTaskStats(project).total }}
-                {{ projectTaskStats(project).total === 1 ? 'task' : 'tasks' }}
+              <span class="tabular-nums">
+                {{ projectTaskStats(project).ready }}/{{ projectTaskStats(project).total }} ready
               </span>
             </div>
           </button>

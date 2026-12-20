@@ -337,6 +337,7 @@ describe('TemplatesView & DashboardView (Slice 2.4)', () => {
 
     const wrapper = trackMount(
       mount(DashboardView, {
+        attachTo: document.body,
         global: {
           stubs: {
             RouterLink: {
@@ -346,30 +347,37 @@ describe('TemplatesView & DashboardView (Slice 2.4)', () => {
         },
       }),
     );
+    const body = new DOMWrapper(document.body);
 
-    expect(wrapper.find('[data-testid="dashboard-active-projects-count"]').text()).toBe('1');
-    expect(wrapper.find('[data-testid="dashboard-ready-tasks-badge"]').text()).toContain('1 Ready');
-    expect(wrapper.find('[data-testid="dashboard-blocked-tasks-badge"]').text()).toContain(
+    // Open Insights Drawer on demand -> active projects, ready/blocked tasks, and today template override are intact
+    await wrapper.find('[data-testid="today-insights-btn"]').trigger('click');
+    await vi.waitFor(() => {
+      expect(body.find('[data-testid="day-insights-drawer"]').exists()).toBe(true);
+    });
+
+    expect(body.find('[data-testid="dashboard-active-projects-count"]').text()).toBe('1');
+    expect(body.find('[data-testid="dashboard-ready-tasks-badge"]').text()).toContain('1 Ready');
+    expect(body.find('[data-testid="dashboard-blocked-tasks-badge"]').text()).toContain(
       '1 Blocked',
     );
-    expect(wrapper.find('[data-testid="dashboard-today-template-source"]').text()).toBe(
+    expect(body.find('[data-testid="dashboard-today-template-source"]').text()).toBe(
       'Weekday default',
     );
 
-    // Quick 1-click override for today directly from DashboardView
-    await wrapper.find('[data-testid="dashboard-override-select"]').setValue(dayOff.id);
+    // Quick 1-click override for today directly from Insights Drawer
+    await body.find('[data-testid="dashboard-override-select"]').setValue(dayOff.id);
 
     await vi.waitFor(() => {
-      expect(wrapper.find('[data-testid="dashboard-today-template-name"]').text()).toBe('Day Off');
+      expect(body.find('[data-testid="dashboard-today-template-name"]').text()).toBe('Day Off');
     });
-    expect(wrapper.find('[data-testid="dashboard-today-template-source"]').text()).toBe(
+    expect(body.find('[data-testid="dashboard-today-template-source"]').text()).toBe(
       'Override active',
     );
 
-    await wrapper.find('[data-testid="dashboard-reset-override-btn"]').trigger('click');
+    await body.find('[data-testid="dashboard-reset-override-btn"]').trigger('click');
 
     await vi.waitFor(() => {
-      expect(wrapper.find('[data-testid="dashboard-today-template-source"]').text()).toBe(
+      expect(body.find('[data-testid="dashboard-today-template-source"]').text()).toBe(
         'Weekday default',
       );
     });

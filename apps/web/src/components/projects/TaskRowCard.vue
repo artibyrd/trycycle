@@ -9,8 +9,8 @@ import {
 import { Bookmark, Check, Lock, Pencil, Repeat, Trash2 } from 'lucide-vue-next';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useSettingsStore } from '@/stores/settings';
 import { cn } from '@/lib/utils';
+import { useSettingsStore } from '@/stores/settings';
 
 const props = defineProps<{
   task: Task;
@@ -78,13 +78,22 @@ const cadenceLabel = computed(() => {
     data-testid="task-row-card"
     :class="
       cn(
-        'rounded-xl border border-border bg-background/50 p-3.5 transition-colors',
-        !isRecurring && props.task.done ? 'opacity-70' : 'hover:border-border/80',
+        'group flex overflow-hidden rounded-xl border border-border bg-background/45 transition-colors',
+        !isRecurring && props.task.done
+          ? 'opacity-60'
+          : 'hover:border-border/90 hover:bg-background/75',
       )
     "
   >
-    <div class="flex items-start justify-between gap-3">
-      <div class="flex min-w-0 flex-1 items-start gap-3">
+    <!-- Subtle CVD Muscle Accent Bar -->
+    <div
+      class="w-1 shrink-0"
+      :style="{ backgroundColor: primaryMuscleSwatch.fill }"
+      aria-hidden="true"
+    />
+
+    <div class="flex flex-1 items-start justify-between gap-3 px-3.5 py-2.5 min-w-0">
+      <div class="flex min-w-0 flex-1 items-start gap-2.5">
         <button
           v-if="!isRecurring"
           type="button"
@@ -94,7 +103,7 @@ const cadenceLabel = computed(() => {
           data-testid="task-done-toggle"
           :class="
             cn(
-              'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               props.task.done
                 ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
                 : 'border-border bg-card hover:border-primary/70',
@@ -102,19 +111,19 @@ const cadenceLabel = computed(() => {
           "
           @click="emit('toggle-done', props.task.id)"
         >
-          <Check v-if="props.task.done" class="h-3.5 w-3.5" />
+          <Check v-if="props.task.done" class="h-3 w-3" />
         </button>
 
         <div
           v-else
-          class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-border/60 bg-card/60 text-muted-foreground"
+          class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-border/60 bg-card/60 text-muted-foreground"
           title="Recurring task completes per scheduled occurrence"
         >
           <Repeat class="h-3 w-3" />
         </div>
 
-        <div class="min-w-0 flex-1 space-y-2">
-          <div class="flex flex-wrap items-center gap-2">
+        <div class="min-w-0 flex-1 space-y-1">
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span
               data-testid="task-title"
               :class="
@@ -127,13 +136,11 @@ const cadenceLabel = computed(() => {
               {{ props.task.title }}
             </span>
 
-            <Badge variant="outline" class="font-mono text-[11px] px-2 py-0">
-              {{ props.task.size }}
-            </Badge>
+            <span class="font-mono text-[11px] text-muted-foreground">{{ props.task.size }}</span>
 
             <span
               data-testid="task-primary-muscle-badge"
-              class="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize"
+              class="inline-flex items-center gap-1 rounded-full border px-1.5 py-0 text-[10px] font-medium capitalize"
               :style="{
                 backgroundColor: primaryMuscleSwatch.mutedBg,
                 borderColor: primaryMuscleSwatch.stroke,
@@ -147,15 +154,30 @@ const cadenceLabel = computed(() => {
               {{ primaryMuscle }} {{ primaryMuscleValue }}
             </span>
 
-            <Badge v-if="!isRecurring && props.task.done" variant="success">Done</Badge>
-            <Badge v-else-if="blockingStatus.isBlocked" variant="warning" class="gap-1">
-              <Lock class="h-3 w-3" />
+            <Badge
+              v-if="!isRecurring && props.task.done"
+              variant="success"
+              class="text-[10px] py-0"
+            >
+              Done
+            </Badge>
+            <Badge
+              v-else-if="blockingStatus.isBlocked"
+              variant="warning"
+              class="gap-1 text-[10px] py-0"
+            >
+              <Lock class="h-2.5 w-2.5" />
               Blocked by {{ unmetPrereqTitles.join(', ') }}
             </Badge>
-            <Badge v-else variant="success">Ready</Badge>
+            <span v-else class="text-[11px] text-emerald-400/90">Ready</span>
 
-            <Badge v-if="cadenceLabel" variant="secondary" data-testid="task-cadence-badge">
-              <Repeat class="h-3 w-3" />
+            <Badge
+              v-if="cadenceLabel"
+              variant="secondary"
+              class="text-[10px] py-0"
+              data-testid="task-cadence-badge"
+            >
+              <Repeat class="h-2.5 w-2.5" />
               {{ cadenceLabel }}
             </Badge>
 
@@ -163,17 +185,16 @@ const cadenceLabel = computed(() => {
               v-if="blockingStatus.dependentsCount > 0"
               class="text-[11px] text-muted-foreground"
             >
-              Unlocks {{ blockingStatus.dependentsCount }}
-              {{ blockingStatus.dependentsCount === 1 ? 'task' : 'tasks' }}
+              · Unlocks {{ blockingStatus.dependentsCount }}
             </span>
           </div>
 
           <div
             v-if="props.task.leftOffNote"
             data-testid="task-left-off-note"
-            class="flex items-start gap-1.5 rounded-md border border-border/70 bg-card/70 px-2.5 py-1.5 text-xs text-foreground/90"
+            class="flex items-start gap-1.5 rounded-md border-l-2 border-primary bg-card/60 px-2 py-1 text-xs text-foreground/90"
           >
-            <Bookmark class="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+            <Bookmark class="mt-0.5 h-3 w-3 shrink-0 text-primary" />
             <span>
               <strong class="font-medium text-muted-foreground">Left off:</strong>
               {{ props.task.leftOffNote }}
@@ -186,12 +207,15 @@ const cadenceLabel = computed(() => {
         </div>
       </div>
 
-      <div class="flex shrink-0 items-center gap-1">
+      <!-- Hover/Focus Revealed Row Actions -->
+      <div
+        class="flex shrink-0 items-center gap-0.5 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
+      >
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          class="h-8 w-8 text-muted-foreground hover:text-foreground"
+          class="h-7 w-7 text-muted-foreground hover:text-foreground"
           :aria-label="`Edit ${props.task.title}`"
           title="Edit task"
           @click="emit('edit', props.task)"
@@ -202,7 +226,7 @@ const cadenceLabel = computed(() => {
           type="button"
           variant="ghost"
           size="icon"
-          class="h-8 w-8 text-muted-foreground hover:text-destructive"
+          class="h-7 w-7 text-muted-foreground hover:text-destructive"
           :aria-label="`Delete ${props.task.title}`"
           title="Delete task"
           @click="emit('delete', props.task)"

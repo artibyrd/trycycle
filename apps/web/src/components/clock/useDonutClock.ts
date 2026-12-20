@@ -7,6 +7,7 @@ import {
   findOpenGaps,
   resolveBlockVisualStyle,
   type DonutLens,
+  type MuscleGroup,
   type MusclePalette,
   type ResolvedComparisonRing,
   type TimeBlock,
@@ -53,6 +54,7 @@ export interface UseDonutClockOptions {
   sunsetHour: Ref<number>;
   showTimeIndicator: Ref<boolean>;
   selectedBlockId: Ref<string | null>;
+  highlightedMuscle?: Ref<MuscleGroup | null>;
   onSelectBlock: (block: TimeBlock) => void;
   onSelectGap: (gap: TimeInterval) => void;
   onCommitMoveOrResize: (blockId: string, startMinute: number, endMinute: number) => void;
@@ -371,11 +373,16 @@ export function useDonutClock(options: UseDonutClockOptions) {
         isDragging || options.selectedBlockId.value === block.id || hoveredBlockId === block.id;
       if (isActive) handleTarget = target;
 
+      const muscleFilter = options.highlightedMuscle?.value ?? null;
+      const isDimmed = muscleFilter !== null && block.statProfile[muscleFilter] === 0 && !isActive;
+      const baseFillOpacity = isActive ? Math.min(1, style.opacity + 0.1) : style.opacity;
+
       applySvgAttrs(ringGroup.append('path'), {
         d: blockArcGen(geom) ?? '',
         fill: style.hatched ? `url(#${idPrefix}-blocked-hatch)` : style.fill,
-        'fill-opacity': isActive ? Math.min(1, style.opacity + 0.1) : style.opacity,
+        'fill-opacity': isDimmed ? 0.18 : baseFillOpacity,
         stroke: style.stroke,
+        'stroke-opacity': isDimmed ? 0.25 : 1,
         'stroke-width': isActive ? 2.2 : 1.3,
         'stroke-dasharray': style.dashed ? '5,3' : null,
         class: 'donut-block-arc',
@@ -385,6 +392,7 @@ export function useDonutClock(options: UseDonutClockOptions) {
         'data-hatched': String(style.hatched),
         'data-dashed': String(style.dashed),
         'data-crosses-midnight': String(geom.crossesMidnight),
+        'data-muscle-dimmed': String(isDimmed),
         tabindex: 0,
         role: 'button',
         'aria-label': `${block.label}, ${formatClockMinute(effStart, use24h)} to ${formatClockMinute(effEnd, use24h)}, ${style.roleLabel}, ${block.strictness}, ${block.status}`,
@@ -489,6 +497,7 @@ export function useDonutClock(options: UseDonutClockOptions) {
       options.sunsetHour,
       options.showTimeIndicator,
       options.selectedBlockId,
+      () => options.highlightedMuscle?.value ?? null,
       currentTime,
     ],
     render,
