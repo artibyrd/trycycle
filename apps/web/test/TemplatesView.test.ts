@@ -126,6 +126,10 @@ describe('TemplatesView & DashboardView (Slice 2.4)', () => {
     const wrapper = trackMount(mount(TemplatesView, { attachTo: document.body }));
     const body = new DOMWrapper(document.body);
 
+    // Switch to List view to verify the 24h TemplateTimelineBar overnight split
+    await wrapper.find('[data-testid="template-view-list-tab"]').trigger('click');
+    await flushPromises();
+
     // Add overnight Sleep 23:00 -> 07:00
     await wrapper.find('[data-testid="add-slot-btn"]').trigger('click');
     await flushPromises();
@@ -211,6 +215,10 @@ describe('TemplatesView & DashboardView (Slice 2.4)', () => {
 
     const wrapper = trackMount(mount(TemplatesView, { attachTo: document.body }));
     const body = new DOMWrapper(document.body);
+
+    // Switch to List view to verify inline linked/missing badges and row edit button
+    await wrapper.find('[data-testid="template-view-list-tab"]').trigger('click');
+    await flushPromises();
 
     await wrapper.find('[data-testid="add-slot-btn"]').trigger('click');
     await flushPromises();

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, inject, ref, watch } from 'vue';
+import { routeLocationKey, routerKey } from 'vue-router';
 import { getWeekdayForIsoDate, type DayTemplate } from '@trycycle/shared';
 import { Calendar, ChevronDown, Plus, RotateCcw, Sparkles } from 'lucide-vue-next';
 import TemplateDetailPanel from '@/components/templates/TemplateDetailPanel.vue';
@@ -9,6 +10,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Dialog } from '@/components/ui/dialog';
 import { formatLocalIsoDate, useScheduleStore } from '@/stores/schedule';
 import { useTemplatesStore } from '@/stores/templates';
+
+const route = inject(routeLocationKey, null);
+const router = inject(routerKey, null);
 
 const templatesStore = useTemplatesStore();
 const scheduleStore = useScheduleStore();
@@ -26,11 +30,31 @@ const BASELINE_DAYS: ReadonlyArray<{ weekday: number; short: string; full: strin
 const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
 const selectedTemplateId = ref<string | null>(null);
+const templateView = ref<'clock' | 'list'>(route?.query?.view === 'list' ? 'list' : 'clock');
 const selectedDate = ref<string>(formatLocalIsoDate());
 const createDialogOpen = ref(false);
 const blankTemplateName = ref('');
 const createError = ref<string | null>(null);
 const creatingStarters = ref(false);
+
+watch(
+  () => route?.query?.view,
+  (q) => {
+    if (q === 'list' || q === 'clock') {
+      templateView.value = q;
+    }
+  },
+);
+
+function setTemplateView(mode: 'clock' | 'list'): void {
+  templateView.value = mode;
+  if (router && route && route.path === '/templates') {
+    const nextQuery = { ...route.query };
+    if (mode === 'list') nextQuery.view = 'list';
+    else delete nextQuery.view;
+    void router.replace({ query: nextQuery });
+  }
+}
 
 watch(
   () => templatesStore.visibleTemplates,
@@ -376,6 +400,8 @@ function handleTemplateDeleted(deletedId: string): void {
       <TemplateDetailPanel
         v-if="selectedTemplate"
         :template="selectedTemplate"
+        :view-mode="templateView"
+        @update:view-mode="setTemplateView"
         @select-template="selectedTemplateId = $event"
         @deleted="handleTemplateDeleted"
       />
