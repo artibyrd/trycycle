@@ -56,5 +56,10 @@ describe('Multi-muscle visual primitives (Option 1A & 2A)', () => {
 
     await wrapper.find('[data-testid="toggle-stat-editor-btn"]').trigger('click');
     expect(wrapper.find('[data-testid="slot-stat-editor-panel"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="energy-presets-grid"]').exists()).toBe(false);
+
+    await wrapper.find('[data-testid="energy-mode-presets-btn"]').trigger('click');
+    expect(wrapper.find('[data-testid="energy-presets-grid"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="slot-stat-editor-panel"]').exists()).toBe(false);
   });
 });

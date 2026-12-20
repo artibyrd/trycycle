@@ -9,7 +9,7 @@ import {
   type MuscleGroup,
   type StatVector,
 } from '@trycycle/shared';
-import { ChevronDown, SlidersHorizontal } from 'lucide-vue-next';
+import { SlidersHorizontal } from 'lucide-vue-next';
 import MuscleAccentBar from '@/components/shared/MuscleAccentBar.vue';
 import StatProfileEditor from '@/components/shared/StatProfileEditor.vue';
 import { useSettingsStore } from '@/stores/settings';
@@ -130,26 +130,55 @@ function eqBarStyle(preset: ActivityPreset, muscle: MuscleGroup): Record<string,
         </div>
       </div>
 
-      <button
-        type="button"
-        :data-testid="props.fineTuneTestId"
-        :aria-expanded="showFineTune"
-        :disabled="props.disabled"
-        class="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        @click="showFineTune = !showFineTune"
+      <div
+        class="inline-flex shrink-0 rounded-lg border border-border bg-surface-inset p-0.5"
+        role="tablist"
+        aria-label="Energy feel mode"
       >
-        <SlidersHorizontal class="h-3 w-3" aria-hidden="true" />
-        <span>Fine-tune</span>
-        <ChevronDown
-          class="h-3 w-3 transition-transform"
-          :class="showFineTune ? 'rotate-180' : ''"
-          aria-hidden="true"
-        />
-      </button>
+        <button
+          type="button"
+          role="tab"
+          data-testid="energy-mode-presets-btn"
+          :aria-selected="!showFineTune"
+          :disabled="props.disabled"
+          class="rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          :class="
+            !showFineTune
+              ? 'bg-primary/15 text-primary'
+              : 'text-muted-foreground hover:text-foreground'
+          "
+          @click="showFineTune = false"
+        >
+          Presets
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :data-testid="props.fineTuneTestId"
+          :aria-selected="showFineTune"
+          :disabled="props.disabled"
+          class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          :class="
+            showFineTune
+              ? 'bg-primary/15 text-primary'
+              : 'text-muted-foreground hover:text-foreground'
+          "
+          @click="showFineTune = true"
+        >
+          <SlidersHorizontal class="h-3 w-3" aria-hidden="true" />
+          <span>Fine-tune</span>
+        </button>
+      </div>
     </div>
 
     <!-- Option 2A: 2-Column Telemetry Cards with Proportional Multi-Muscle Stripe & 5-Bar Mini EQ -->
-    <div class="grid grid-cols-2 gap-2" role="group" aria-label="Activity energy presets">
+    <div
+      v-if="!showFineTune"
+      data-testid="energy-presets-grid"
+      class="grid grid-cols-2 gap-2"
+      role="group"
+      aria-label="Activity energy presets"
+    >
       <button
         v-for="preset in ACTIVITY_PRESETS"
         :key="preset.id"
@@ -226,7 +255,7 @@ function eqBarStyle(preset: ActivityPreset, muscle: MuscleGroup): Record<string,
       </button>
     </div>
 
-    <div v-if="showFineTune" class="pt-0.5" :data-testid="props.editorPanelTestId">
+    <div v-else :data-testid="props.editorPanelTestId">
       <StatProfileEditor
         :model-value="props.modelValue"
         :disabled="props.disabled"
