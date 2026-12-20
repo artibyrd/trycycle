@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, inject, ref, watch } from 'vue';
+import { computed, inject, nextTick, ref, watch } from 'vue';
 import { routeLocationKey, routerKey } from 'vue-router';
-import { getWeekdayForIsoDate, type DayTemplate } from '@trycycle/shared';
-import { Calendar, ChevronDown, Plus, RotateCcw, Sparkles } from 'lucide-vue-next';
+import { addDaysToIsoDate, getWeekdayForIsoDate, type DayTemplate } from '@trycycle/shared';
+import { Calendar, ChevronDown, Plus, RotateCcw, Sparkles, X } from 'lucide-vue-next';
 import TemplateDetailPanel from '@/components/templates/TemplateDetailPanel.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -32,6 +32,7 @@ const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 const selectedTemplateId = ref<string | null>(null);
 const templateView = ref<'clock' | 'list'>(route?.query?.view === 'list' ? 'list' : 'clock');
 const selectedDate = ref<string>(formatLocalIsoDate());
+const overrideDateInputRef = ref<HTMLInputElement | null>(null);
 const createDialogOpen = ref(false);
 const blankTemplateName = ref('');
 const createError = ref<string | null>(null);
@@ -113,6 +114,46 @@ const overrideSelectValue = computed(() => {
   }
   return resolved.template?.id ?? '__none__';
 });
+
+const activeOverrideEntries = computed(() => {
+  const byId = new Map(templatesStore.visibleTemplates.map((t) => [t.id, t]));
+  return scheduleStore.activeDateOverrides.map((log) => {
+    const weekday = getWeekdayForIsoDate(log.date);
+    const tpl = log.templateId ? (byId.get(log.templateId) ?? null) : null;
+    return {
+      date: log.date,
+      weekdayShort: WEEKDAY_SHORT[weekday],
+      selectValue: tpl ? tpl.id : '__none__',
+      templateName: tpl ? tpl.name : 'No template',
+    };
+  });
+});
+
+async function handleAddAnotherOverrideDate(): Promise<void> {
+  const existing = new Set(scheduleStore.activeDateOverrides.map((log) => log.date));
+  let candidate = isValidSelectedDate.value
+    ? addDaysToIsoDate(selectedDate.value, 1)
+    : formatLocalIsoDate();
+  for (let i = 0; i < 366 && existing.has(candidate); i += 1) {
+    candidate = addDaysToIsoDate(candidate, 1);
+  }
+  selectedDate.value = candidate;
+  await nextTick();
+  overrideDateInputRef.value?.focus();
+}
+
+async function handleRowOverrideChange(dateStr: string, event: Event): Promise<void> {
+  const value = (event.target as HTMLSelectElement).value;
+  if (value === '__none__' || value === '') {
+    await scheduleStore.setDateTemplateOverride(dateStr, null);
+    return;
+  }
+  await scheduleStore.setDateTemplateOverride(dateStr, value);
+}
+
+async function handleRemoveRowOverride(dateStr: string): Promise<void> {
+  await scheduleStore.clearDateTemplateOverride(dateStr);
+}
 
 async function handleCreateStarterSet(): Promise<void> {
   creatingStarters.value = true;
@@ -226,7 +267,7 @@ function handleTemplateDeleted(deletedId: string): void {
       </button>
     </div>
 
-    <!-- Collapsible Per-Date Override Disclosure (primary overrides live in Today's Day Options) -->
+    <!-- Collapsible Multi-Date Override Disclosure -->
     <details
       class="group rounded-xl border border-border bg-card/55 px-4 py-2.5"
       data-testid="templates-override-disclosure"
@@ -236,13 +277,15 @@ function handleTemplateDeleted(deletedId: string): void {
       >
         <span class="inline-flex items-center gap-2">
           <Calendar class="h-3.5 w-3.5 text-primary" />
-          <span>Override a specific calendar date</span>
+          <span>Override specific calendar dates</span>
           <Badge
-            v-if="resolvedDateTemplate?.source === 'override'"
+            v-if="activeOverrideEntries.length > 0"
             variant="warning"
-            class="text-[10px] py-0"
+            class="text-[10px] py-0 tabular-nums"
+            data-testid="active-overrides-count-badge"
           >
-            Override active
+            {{ activeOverrideEntries.length }}
+            {{ activeOverrideEntries.length === 1 ? 'override' : 'overrides' }}
           </Badge>
         </span>
         <ChevronDown
@@ -251,83 +294,159 @@ function handleTemplateDeleted(deletedId: string): void {
         />
       </summary>
 
-      <div
-        class="mt-3 flex flex-col gap-3 border-t border-border/60 pt-3 lg:flex-row lg:items-center lg:justify-between"
-      >
-        <div class="flex flex-wrap items-center gap-2.5">
-          <label for="override-date" class="sr-only">Select date</label>
-          <input
-            id="override-date"
-            v-model="selectedDate"
-            data-testid="override-date-input"
-            type="date"
-            class="h-8 rounded-md border border-border bg-background px-2.5 font-mono text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
+      <div class="mt-3 space-y-3 border-t border-border/60 pt-3">
+        <!-- Add / Edit Date Override Picker -->
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <label for="override-date" class="sr-only">Select date</label>
+            <input
+              id="override-date"
+              ref="overrideDateInputRef"
+              v-model="selectedDate"
+              data-testid="override-date-input"
+              type="date"
+              class="h-8 rounded-md border border-border bg-background px-2.5 font-mono text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
 
-          <template v-if="resolvedDateTemplate">
-            <div class="flex flex-wrap items-center gap-2">
-              <span
-                class="text-xs font-semibold text-foreground"
-                data-testid="resolved-template-name"
-              >
-                {{ resolvedDateTemplate.template?.name ?? 'No template' }}
-              </span>
+            <template v-if="resolvedDateTemplate">
+              <div class="flex flex-wrap items-center gap-2">
+                <span
+                  class="text-xs font-semibold text-foreground"
+                  data-testid="resolved-template-name"
+                >
+                  {{ resolvedDateTemplate.template?.name ?? 'No template' }}
+                </span>
 
-              <Badge
-                v-if="resolvedDateTemplate.source === 'override'"
-                variant="warning"
-                data-testid="resolved-source-badge"
-              >
-                Override active
-              </Badge>
-              <Badge
-                v-else-if="resolvedDateTemplate.source === 'weekday-default'"
-                variant="success"
-                data-testid="resolved-source-badge"
-              >
-                Weekday default ({{ WEEKDAY_SHORT[resolvedDateTemplate.weekday] }})
-              </Badge>
-              <Badge v-else variant="outline" data-testid="resolved-source-badge">
-                No template
-              </Badge>
-            </div>
-          </template>
+                <Badge
+                  v-if="resolvedDateTemplate.source === 'override'"
+                  variant="warning"
+                  data-testid="resolved-source-badge"
+                >
+                  Override active
+                </Badge>
+                <Badge
+                  v-else-if="resolvedDateTemplate.source === 'weekday-default'"
+                  variant="success"
+                  data-testid="resolved-source-badge"
+                >
+                  Weekday default ({{ WEEKDAY_SHORT[resolvedDateTemplate.weekday] }})
+                </Badge>
+                <Badge v-else variant="outline" data-testid="resolved-source-badge">
+                  No template
+                </Badge>
+              </div>
+            </template>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="override-template-select" class="sr-only">Override template</label>
+            <select
+              id="override-template-select"
+              data-testid="override-template-select"
+              :value="overrideSelectValue"
+              :disabled="!isValidSelectedDate"
+              class="h-8 min-w-[200px] rounded-md border border-border bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              @change="handleOverrideSelectChange"
+            >
+              <option value="__default__" :disabled="resolvedDateTemplate?.source !== 'override'">
+                {{
+                  resolvedDateTemplate?.source === 'override'
+                    ? 'Revert to weekday default'
+                    : 'Choose 1-click override...'
+                }}
+              </option>
+              <option value="__none__">No template (override empty)</option>
+              <option v-for="tpl in templatesStore.visibleTemplates" :key="tpl.id" :value="tpl.id">
+                {{ tpl.name }}
+              </option>
+            </select>
+
+            <Button
+              v-if="resolvedDateTemplate?.source === 'override'"
+              variant="outline"
+              size="sm"
+              class="h-8 text-xs"
+              data-testid="reset-override-btn"
+              @click="handleResetOverride"
+            >
+              <RotateCcw class="h-3.5 w-3.5" />
+              Reset
+            </Button>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              class="h-8 text-xs"
+              data-testid="add-another-override-btn"
+              @click="handleAddAnotherOverrideDate"
+            >
+              <Plus class="h-3.5 w-3.5" />
+              Add Date
+            </Button>
+          </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <label for="override-template-select" class="sr-only">Override template</label>
-          <select
-            id="override-template-select"
-            data-testid="override-template-select"
-            :value="overrideSelectValue"
-            :disabled="!isValidSelectedDate"
-            class="h-8 min-w-[200px] rounded-md border border-border bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            @change="handleOverrideSelectChange"
+        <!-- Expandable List of All Active Calendar Date Overrides -->
+        <div
+          v-if="activeOverrideEntries.length > 0"
+          class="space-y-1.5 border-t border-border/50 pt-2.5"
+          data-testid="active-date-overrides-list"
+        >
+          <p
+            class="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"
           >
-            <option value="__default__" :disabled="resolvedDateTemplate?.source !== 'override'">
-              {{
-                resolvedDateTemplate?.source === 'override'
-                  ? 'Revert to weekday default'
-                  : 'Choose 1-click override...'
-              }}
-            </option>
-            <option value="__none__">No template (override empty)</option>
-            <option v-for="tpl in templatesStore.visibleTemplates" :key="tpl.id" :value="tpl.id">
-              {{ tpl.name }}
-            </option>
-          </select>
+            Active Date Overrides ({{ activeOverrideEntries.length }})
+          </p>
+          <div class="space-y-1.5">
+            <div
+              v-for="entry in activeOverrideEntries"
+              :key="entry.date"
+              :data-testid="`date-override-row-${entry.date}`"
+              class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface-inset/70 px-3 py-1.5"
+            >
+              <button
+                type="button"
+                class="inline-flex items-center gap-2 font-mono text-xs font-medium text-foreground hover:text-primary cursor-pointer"
+                :title="`Select ${entry.date}`"
+                @click="selectedDate = entry.date"
+              >
+                <span>{{ entry.date }}</span>
+                <span class="text-muted-foreground">({{ entry.weekdayShort }})</span>
+              </button>
 
-          <Button
-            v-if="resolvedDateTemplate?.source === 'override'"
-            variant="outline"
-            size="sm"
-            class="h-8 text-xs"
-            data-testid="reset-override-btn"
-            @click="handleResetOverride"
-          >
-            <RotateCcw class="h-3.5 w-3.5" />
-            Reset
-          </Button>
+              <div class="flex items-center gap-1.5">
+                <select
+                  :aria-label="`Override template for ${entry.date}`"
+                  :data-testid="`date-override-select-${entry.date}`"
+                  :value="entry.selectValue"
+                  class="h-7 rounded-md border border-border bg-background px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  @change="handleRowOverrideChange(entry.date, $event)"
+                >
+                  <option value="__none__">No template (override empty)</option>
+                  <option
+                    v-for="tpl in templatesStore.visibleTemplates"
+                    :key="tpl.id"
+                    :value="tpl.id"
+                  >
+                    {{ tpl.name }}
+                  </option>
+                </select>
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  class="h-7 w-7 text-muted-foreground hover:text-status-danger"
+                  :title="`Remove override for ${entry.date}`"
+                  :aria-label="`Remove override for ${entry.date}`"
+                  :data-testid="`date-override-remove-${entry.date}`"
+                  @click="handleRemoveRowOverride(entry.date)"
+                >
+                  <X class="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </details>

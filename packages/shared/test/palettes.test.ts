@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   LIGHT_MUSCLE_PALETTES,
   MUSCLE_GROUPS,
+  MUSCLE_LABELS,
   MUSCLE_PALETTES,
+  MUSCLE_SHORT_LABELS,
   PALETTE_IDS,
   getPalette,
   type PaletteId,
@@ -146,5 +148,13 @@ describe('LIGHT_MUSCLE_PALETTES light-cockpit readability & CVD separation', () 
     expect(getPalette('default')).toEqual(MUSCLE_PALETTES.default);
     expect(getPalette('deuteranopia', 'dark')).toEqual(MUSCLE_PALETTES.deuteranopia);
     expect(getPalette('deuteranopia', 'light')).toEqual(LIGHT_MUSCLE_PALETTES.deuteranopia);
+  });
+
+  it('provides clean full and compact labels for every muscle without awkward truncation', () => {
+    for (const muscle of MUSCLE_GROUPS) {
+      expect(MUSCLE_LABELS[muscle].length).toBeGreaterThan(0);
+      expect(MUSCLE_SHORT_LABELS[muscle].length).toBeGreaterThan(0);
+      expect(MUSCLE_SHORT_LABELS[muscle].toLowerCase()).not.toBe('anal');
+    }
   });
 });

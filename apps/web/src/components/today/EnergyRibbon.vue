@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import {
   MUSCLE_GROUPS,
+  MUSCLE_LABELS,
   createStatLevels,
   type MuscleGroup,
   type StatLevels,
@@ -76,7 +77,7 @@ const cells = computed(() =>
 
     return {
       muscle,
-      shortLabel: muscle.slice(0, 4),
+      label: MUSCLE_LABELS[muscle],
       current,
       effective,
       delta,
@@ -124,12 +125,12 @@ function toggleMuscle(muscle: MuscleGroup): void {
         @click="toggleMuscle(cell.muscle)"
       >
         <div class="flex items-center justify-between gap-1 text-[11px] mb-1.5">
-          <span class="capitalize font-medium text-muted-foreground flex items-center gap-1">
+          <span class="font-medium text-muted-foreground flex items-center gap-1 min-w-0">
             <span
               class="h-1.5 w-1.5 rounded-full shrink-0"
               :style="{ backgroundColor: cell.swatch.fill }"
             />
-            <span class="truncate">{{ cell.shortLabel }}</span>
+            <span class="truncate">{{ cell.label }}</span>
             <AlertTriangle
               v-if="cell.inRedZone"
               class="h-3 w-3 text-status-danger shrink-0"

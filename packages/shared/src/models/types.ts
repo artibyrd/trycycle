@@ -8,6 +8,24 @@ export const MUSCLE_GROUPS: readonly MuscleGroup[] = [
   'social',
 ] as const;
 
+/** Full display labels for the 5 cognitive/physical muscle groups. */
+export const MUSCLE_LABELS: Record<MuscleGroup, string> = {
+  analytical: 'Analytical',
+  creative: 'Creative',
+  executive: 'Executive',
+  physical: 'Physical',
+  social: 'Social',
+};
+
+/** Compact labels for tight spaces (dialogs, stat chips), avoiding awkward truncation. */
+export const MUSCLE_SHORT_LABELS: Record<MuscleGroup, string> = {
+  analytical: 'Anlyt',
+  creative: 'Creat',
+  executive: 'Exec',
+  physical: 'Phys',
+  social: 'Soc',
+};
+
 /** Per-hour drain (-3..0) or refresh (0..+3) vector across all 5 muscle groups. */
 export type StatVector = Record<MuscleGroup, number>;
 

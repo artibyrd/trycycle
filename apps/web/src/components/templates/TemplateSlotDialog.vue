@@ -4,6 +4,8 @@ import {
   ACTIVITY_PRESETS,
   MINUTES_PER_DAY,
   MUSCLE_GROUPS,
+  MUSCLE_LABELS,
+  MUSCLE_SHORT_LABELS,
   createStatVector,
   durationMinutes,
   validateTemplateSlots,
@@ -471,14 +473,16 @@ async function handleSubmit(): Promise<void> {
               <span
                 v-for="chip in activeStatChips"
                 :key="chip.muscle"
-                class="inline-flex items-center gap-1 rounded-full border px-1.5 py-0 text-[10px] font-medium capitalize tabular-nums"
+                :title="MUSCLE_LABELS[chip.muscle]"
+                class="inline-flex items-center gap-1 rounded-full border px-1.5 py-0 text-[10px] font-medium tabular-nums"
                 :style="{
                   backgroundColor: chip.swatch.mutedBg,
                   borderColor: chip.swatch.fill,
                   color: chip.swatch.text,
                 }"
               >
-                {{ chip.muscle.slice(0, 4) }} {{ chip.value > 0 ? `+${chip.value}` : chip.value }}
+                {{ MUSCLE_SHORT_LABELS[chip.muscle] }}
+                {{ chip.value > 0 ? `+${chip.value}` : chip.value }}
               </span>
             </div>
           </div>

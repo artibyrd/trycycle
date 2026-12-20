@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue';
 import {
   DEFAULT_FATIGUE_CONFIG,
   MUSCLE_GROUPS,
+  MUSCLE_LABELS,
+  MUSCLE_SHORT_LABELS,
   createStatLevels,
   durationMinutes,
   getEligibleTasks,
@@ -176,7 +178,9 @@ function handleCustomBlock(): void {
         <div class="grid gap-1.5 sm:grid-cols-5">
           <div v-for="muscle in MUSCLE_GROUPS" :key="muscle" class="space-y-1">
             <div class="flex items-center justify-between text-[11px]">
-              <span class="capitalize text-muted-foreground">{{ muscle.slice(0, 4) }}</span>
+              <span :title="MUSCLE_LABELS[muscle]" class="text-muted-foreground">{{
+                MUSCLE_SHORT_LABELS[muscle]
+              }}</span>
               <span
                 class="font-medium tabular-nums"
                 :style="{ color: settingsStore.activePalette.muscles[muscle].stroke }"

@@ -149,6 +149,23 @@ export const useScheduleStore = defineStore('schedule', () => {
     timeBlocks.value.filter((block) => block.deletedAt === null),
   );
 
+  const activeDateOverrides = computed<DailyLog[]>(() => {
+    const byDate = new Map<string, DailyLog>();
+    for (const log of visibleDailyLogs.value) {
+      const existing = byDate.get(log.date);
+      if (
+        !existing ||
+        log.updatedAt > existing.updatedAt ||
+        (log.updatedAt === existing.updatedAt && log.id > existing.id)
+      ) {
+        byDate.set(log.date, log);
+      }
+    }
+    return Array.from(byDate.values())
+      .filter((log) => log.isTemplateOverride)
+      .sort((a, b) => a.date.localeCompare(b.date));
+  });
+
   function setSelectedDate(dateStr: string): void {
     getWeekdayForIsoDate(dateStr);
     selectedDate.value = dateStr;
@@ -605,6 +622,7 @@ export const useScheduleStore = defineStore('schedule', () => {
     hydrated,
     visibleDailyLogs,
     visibleTimeBlocks,
+    activeDateOverrides,
     configure,
     hydrate,
     setSelectedDate,
