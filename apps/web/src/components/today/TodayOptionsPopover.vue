@@ -257,7 +257,7 @@ function triggerAndClose(action: () => void): void {
           data-testid="dashboard-morning-checkin-btn"
           @click="triggerAndClose(() => emit('open-morning'))"
         >
-          <Check v-if="dailyLog?.morningCheckedIn" class="h-3.5 w-3.5 text-emerald-400" />
+          <Check v-if="dailyLog?.morningCheckedIn" class="h-3.5 w-3.5 text-status-success" />
           <Sun v-else class="h-3.5 w-3.5" />
           Morning
         </Button>
@@ -270,7 +270,7 @@ function triggerAndClose(action: () => void): void {
           data-testid="dashboard-evening-wrapup-btn"
           @click="triggerAndClose(() => emit('open-evening'))"
         >
-          <Check v-if="dailyLog?.eveningReconciled" class="h-3.5 w-3.5 text-emerald-400" />
+          <Check v-if="dailyLog?.eveningReconciled" class="h-3.5 w-3.5 text-status-success" />
           <Moon v-else class="h-3.5 w-3.5" />
           Evening
         </Button>
@@ -381,7 +381,11 @@ function triggerAndClose(action: () => void): void {
         :variant="confirmClearDay ? 'destructive' : 'ghost'"
         size="sm"
         class="h-8 justify-start text-xs"
-        :class="confirmClearDay ? '' : 'text-rose-300 hover:bg-destructive/15 hover:text-rose-200'"
+        :class="
+          confirmClearDay
+            ? ''
+            : 'text-status-danger hover:bg-destructive/15 hover:text-status-danger'
+        "
         data-testid="clock-clear-day-btn"
         :disabled="clearingDay"
         @click="handleClearDay"

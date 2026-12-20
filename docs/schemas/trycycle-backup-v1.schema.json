@@ -74,6 +74,10 @@
         },
         "use24HourClock": {
           "type": "boolean"
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["solar", "dark", "light", "system"]
         }
       }
     }

@@ -226,9 +226,9 @@ async function handleSubmit(): Promise<void> {
           <span
             v-if="redZoneMuscles.length > 0"
             data-testid="wrapup-redzone-warning"
-            class="inline-flex items-center gap-1 text-rose-300 font-medium"
+            class="inline-flex items-center gap-1 text-status-danger font-medium"
           >
-            <AlertTriangle class="h-3.5 w-3.5 text-rose-400" />
+            <AlertTriangle class="h-3.5 w-3.5 text-status-danger" />
             Carryover fatigue (&lt;{{ DEFAULT_FATIGUE_CONFIG.redZoneThreshold }}%):
             <span class="capitalize">{{ redZoneMuscles.join(', ') }}</span>
           </span>
@@ -243,7 +243,7 @@ async function handleSubmit(): Promise<void> {
                 class="font-semibold tabular-nums"
                 :class="
                   liveEndingStats[muscle] < DEFAULT_FATIGUE_CONFIG.redZoneThreshold
-                    ? 'text-rose-400'
+                    ? 'text-status-danger'
                     : ''
                 "
                 :style="

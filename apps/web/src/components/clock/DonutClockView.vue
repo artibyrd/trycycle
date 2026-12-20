@@ -115,6 +115,7 @@ const { hoveredItem, dragPreview } = useDonutClock({
   blocks: dayBlocks,
   comparisonRings: resolvedComparisonRings,
   palette: computed(() => settingsStore.activePalette),
+  theme: computed(() => settingsStore.resolvedTheme),
   lens: computed(() => scheduleStore.activeLens),
   use24HourClock: computed(() => settingsStore.use24HourClock),
   sunriseHour,
@@ -320,7 +321,7 @@ function openBlockDialog(
     <div
       :class="
         props.embedded
-          ? 'relative mx-auto w-full max-w-[492px] aspect-square select-none'
+          ? 'relative mx-auto w-full max-w-[468px] aspect-square select-none'
           : 'relative mx-auto w-full max-w-[540px] aspect-square select-none'
       "
     >
@@ -328,7 +329,7 @@ function openBlockDialog(
       <div
         v-if="dragPreview"
         data-testid="clock-drag-readout"
-        class="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-full border border-primary/60 bg-slate-950/90 px-3 py-1 text-xs shadow-lg"
+        class="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-full border border-primary/60 bg-popover/95 px-3 py-1 text-xs shadow-lg"
       >
         <span class="font-medium text-foreground">{{ dragPreview.label }}</span>
         <span class="tabular-nums text-primary">
@@ -363,15 +364,15 @@ function openBlockDialog(
         <span class="text-[11px]">· Click or press Enter to fill</span>
       </template>
       <template v-else>
-        <span class="inline-flex items-center gap-1 text-amber-300/90 tabular-nums">
+        <span class="inline-flex items-center gap-1 text-solar-sun font-mono tabular-nums">
           <Sun class="h-3.5 w-3.5" />
           {{ fmtMinute(Math.round(sunriseHour * 60)) }}
         </span>
-        <span class="inline-flex items-center gap-1 text-indigo-300/90 tabular-nums">
+        <span class="inline-flex items-center gap-1 text-solar-moon font-mono tabular-nums">
           <Sunset class="h-3.5 w-3.5" />
           {{ fmtMinute(Math.round(sunsetHour * 60)) }}
         </span>
-        <span class="tabular-nums">
+        <span class="font-mono tabular-nums">
           {{ fmtDuration(totalScheduledMinutes) }} planned · {{ fmtDuration(totalOpenMinutes) }}
           open
         </span>
@@ -392,7 +393,7 @@ function openBlockDialog(
         <span class="font-semibold text-primary">Ring {{ idx + 2 }}</span>
         <span class="font-medium text-foreground">{{ ring.label }}</span>
         <span class="text-muted-foreground">({{ ring.subtitle }})</span>
-        <span v-if="ring.emptyReason" class="text-amber-300">· {{ ring.emptyReason }}</span>
+        <span v-if="ring.emptyReason" class="text-status-warning">· {{ ring.emptyReason }}</span>
       </div>
     </div>
 

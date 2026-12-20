@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue';
-import { MUSCLE_PALETTES, PALETTE_IDS, type PaletteId } from '@trycycle/shared';
-import { Clock, MapPin, Palette } from 'lucide-vue-next';
+import {
+  LIGHT_MUSCLE_PALETTES,
+  MUSCLE_PALETTES,
+  PALETTE_IDS,
+  type PaletteId,
+  type ThemeMode,
+} from '@trycycle/shared';
+import { Clock, MapPin, Monitor, Moon, Palette, Sun, SunMoon } from 'lucide-vue-next';
 import SessionSyncBackupCard from '@/components/settings/SessionSyncBackupCard.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -37,6 +43,22 @@ watch(cityQuery, async (q) => {
 });
 
 const sunPreview = computed(() => getSunTimes(settingsStore.location, new Date()));
+
+const previewPalettes = computed(() =>
+  settingsStore.resolvedTheme === 'light' ? LIGHT_MUSCLE_PALETTES : MUSCLE_PALETTES,
+);
+
+const themeOptions: ReadonlyArray<{
+  mode: ThemeMode;
+  label: string;
+  caption: string;
+  icon: typeof SunMoon;
+}> = [
+  { mode: 'solar', label: 'Auto Solar', caption: 'Sunrise–sunset sync', icon: SunMoon },
+  { mode: 'dark', label: 'Dark', caption: 'Velodrome Carbon dark', icon: Moon },
+  { mode: 'light', label: 'Light', caption: 'Ceramic white light', icon: Sun },
+  { mode: 'system', label: 'System', caption: 'Follow OS preference', icon: Monitor },
+];
 
 function formatHour(hour: number): string {
   return formatFractionalHour(hour, settingsStore.use24HourClock);
@@ -84,18 +106,91 @@ async function selectPalette(id: PaletteId): Promise<void> {
 async function selectTimeFormat(use24Hour: boolean): Promise<void> {
   await settingsStore.setUse24HourClock(use24Hour);
 }
+
+async function selectThemeMode(mode: ThemeMode): Promise<void> {
+  await settingsStore.setThemeMode(mode);
+}
 </script>
 
 <template>
   <div class="mx-auto max-w-4xl space-y-5">
     <header>
-      <h1 class="text-xl font-semibold tracking-tight">Settings</h1>
+      <h1 class="text-xl font-bold tracking-tight">Settings</h1>
       <p class="text-xs text-muted-foreground mt-0.5">
-        Color-vision palette, clock &amp; solar sky, cloud sync, and portable JSON backups.
+        Appearance &amp; solar theme, color-vision palette, clock &amp; solar sky, sync, and
+        backups.
       </p>
     </header>
 
-    <!-- Card 1: Color Vision Palette (balanced 2x2 grid) -->
+    <!-- Card 1: Appearance & Solar Auto-Theme -->
+    <Card data-testid="settings-theme-card">
+      <CardHeader>
+        <CardTitle class="flex items-center gap-2">
+          <SunMoon aria-hidden="true" class="h-4 w-4 text-primary" />
+          Appearance &amp; Solar Theme
+        </CardTitle>
+        <CardDescription>
+          Switch manually between Velodrome Carbon Dark and Light, follow your OS, or sync
+          automatically with local sunrise and sunset.
+        </CardDescription>
+      </CardHeader>
+      <CardContent class="space-y-3">
+        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <button
+            v-for="opt in themeOptions"
+            :key="opt.mode"
+            type="button"
+            :aria-pressed="settingsStore.themeMode === opt.mode"
+            :data-testid="`theme-mode-${opt.mode}`"
+            class="flex flex-col items-start gap-1 rounded-lg border p-3 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            :class="
+              settingsStore.themeMode === opt.mode
+                ? 'border-primary bg-primary/10'
+                : 'border-border bg-surface-inset/60 hover:bg-accent/60'
+            "
+            @click="selectThemeMode(opt.mode)"
+          >
+            <div class="flex w-full items-center justify-between gap-1">
+              <component
+                :is="opt.icon"
+                aria-hidden="true"
+                class="h-4 w-4"
+                :class="
+                  settingsStore.themeMode === opt.mode ? 'text-primary' : 'text-muted-foreground'
+                "
+              />
+              <Badge
+                v-if="settingsStore.themeMode === opt.mode"
+                variant="default"
+                class="text-[10px] px-1.5 py-0"
+              >
+                Active
+              </Badge>
+            </div>
+            <span class="text-sm font-semibold text-foreground">{{ opt.label }}</span>
+            <span class="text-[11px] text-muted-foreground">{{ opt.caption }}</span>
+          </button>
+        </div>
+
+        <div
+          class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface-inset px-3 py-2 text-xs text-muted-foreground"
+        >
+          <span class="font-mono tabular-nums">
+            <span class="text-solar-sun">☀ {{ formatHour(sunPreview.sunriseHour) }}</span>
+            <span class="mx-1.5 opacity-50">·</span>
+            <span class="text-solar-moon">☾ {{ formatHour(sunPreview.sunsetHour) }}</span>
+            <span class="ml-1.5">
+              ({{ settingsStore.location ? settingsStore.location.name : 'Default 6:00–18:00' }})
+            </span>
+          </span>
+          <span class="font-mono text-[11px] text-foreground">
+            Active surface: <strong class="capitalize">{{ settingsStore.resolvedTheme }}</strong>
+          </span>
+        </div>
+      </CardContent>
+    </Card>
+
+    <!-- Card 2: Color Vision Palette (balanced 2x2 grid) -->
     <Card data-testid="settings-palette-card">
       <CardHeader>
         <CardTitle class="flex items-center gap-2">
@@ -121,17 +216,17 @@ async function selectTimeFormat(use24Hour: boolean): Promise<void> {
           @click="selectPalette(id)"
         >
           <div class="flex items-center justify-between gap-2">
-            <span class="font-medium text-sm">{{ MUSCLE_PALETTES[id].label }}</span>
+            <span class="font-medium text-sm">{{ previewPalettes[id].label }}</span>
             <Badge v-if="settingsStore.paletteId === id" variant="secondary" class="text-[10px]">
               Active
             </Badge>
           </div>
           <p class="text-xs text-muted-foreground mt-1">
-            {{ MUSCLE_PALETTES[id].description }}
+            {{ previewPalettes[id].description }}
           </p>
           <div class="mt-2.5 flex flex-wrap gap-1.5">
             <span
-              v-for="(swatch, key) in MUSCLE_PALETTES[id].muscles"
+              v-for="(swatch, key) in previewPalettes[id].muscles"
               :key="key"
               class="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize"
               :style="{

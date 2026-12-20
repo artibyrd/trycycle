@@ -86,6 +86,7 @@ const { hoveredItem, dragPreview } = useDonutClock({
   blocks: clockBlocks,
   comparisonRings,
   palette: computed(() => settingsStore.activePalette),
+  theme: computed(() => settingsStore.resolvedTheme),
   lens: computed(() => scheduleStore.activeLens),
   use24HourClock: computed(() => settingsStore.use24HourClock),
   sunriseHour,
@@ -155,7 +156,7 @@ function hoveredLinkLabel(taskId: string | null, projectId: string | null): stri
       <div
         v-if="dragPreview"
         data-testid="template-clock-drag-readout"
-        class="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-full border border-primary/60 bg-slate-950/90 px-3 py-1 text-xs shadow-lg"
+        class="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-full border border-primary/60 bg-popover/95 px-3 py-1 text-xs shadow-lg"
       >
         <span class="font-medium text-foreground">{{ dragPreview.label }}</span>
         <span class="tabular-nums text-primary">
@@ -200,15 +201,15 @@ function hoveredLinkLabel(taskId: string | null, projectId: string | null): stri
 
       <template v-else-if="props.template.slots.length === 0">
         <span>No slots yet — click any open window on the clock or Add Slot to start.</span>
-        <span class="tabular-nums text-emerald-300 font-medium">Open 24h</span>
+        <span class="tabular-nums text-status-success font-medium">Open 24h</span>
       </template>
 
       <template v-else>
-        <span class="inline-flex items-center gap-1 text-amber-300/90 tabular-nums">
+        <span class="inline-flex items-center gap-1 text-solar-sun font-mono tabular-nums">
           <Sun class="h-3.5 w-3.5" aria-hidden="true" />
           {{ fmtMinute(Math.round(sunriseHour * 60)) }}
         </span>
-        <span class="inline-flex items-center gap-1 text-indigo-300/90 tabular-nums">
+        <span class="inline-flex items-center gap-1 text-solar-moon font-mono tabular-nums">
           <Sunset class="h-3.5 w-3.5" aria-hidden="true" />
           {{ fmtMinute(Math.round(sunsetHour * 60)) }}
         </span>
@@ -222,7 +223,7 @@ function hoveredLinkLabel(taskId: string | null, projectId: string | null): stri
             fmtDuration(totals.flexibleMinutes)
           }}</strong>
           · Open
-          <strong class="font-medium text-emerald-300">{{
+          <strong class="font-medium text-status-success">{{
             fmtDuration(totals.openMinutes)
           }}</strong>
         </span>
@@ -243,7 +244,7 @@ function hoveredLinkLabel(taskId: string | null, projectId: string | null): stri
         <span class="font-semibold text-primary">Ring 2</span>
         <span class="font-medium text-foreground">{{ ring.label }}</span>
         <span class="text-muted-foreground">({{ ring.subtitle }})</span>
-        <span v-if="ring.emptyReason" class="text-amber-300">· {{ ring.emptyReason }}</span>
+        <span v-if="ring.emptyReason" class="text-status-warning">· {{ ring.emptyReason }}</span>
         <button
           type="button"
           class="ml-0.5 rounded-full p-0.5 text-muted-foreground hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -270,7 +271,7 @@ function hoveredLinkLabel(taskId: string | null, projectId: string | null): stri
         class="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-200 hover:bg-amber-500/25 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         @click="emit('select-slot', slot)"
       >
-        <AlertTriangle class="h-3 w-3 text-amber-300" aria-hidden="true" />
+        <AlertTriangle class="h-3 w-3 text-status-warning" aria-hidden="true" />
         <span>{{ slot.label }}: Unlinked / deleted task</span>
       </button>
     </div>

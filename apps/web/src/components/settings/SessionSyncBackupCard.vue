@@ -328,7 +328,7 @@ function handleRestoreDialogOpenChange(nextOpen: boolean): void {
           data-testid="backup-notice"
           class="flex items-center gap-2 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200"
         >
-          <CheckCircle2 aria-hidden="true" class="h-4 w-4 shrink-0 text-emerald-400" />
+          <CheckCircle2 aria-hidden="true" class="h-4 w-4 shrink-0 text-status-success" />
           <span>{{ backupNotice }}</span>
         </div>
 
@@ -336,7 +336,7 @@ function handleRestoreDialogOpenChange(nextOpen: boolean): void {
           v-if="backupError"
           role="alert"
           data-testid="backup-error"
-          class="rounded-lg border border-destructive/50 bg-destructive/15 px-3 py-2 text-xs text-rose-200"
+          class="rounded-lg border border-destructive/50 bg-destructive/15 px-3 py-2 text-xs text-status-danger"
         >
           {{ backupError }}
         </div>

@@ -105,7 +105,7 @@ const cadenceLabel = computed(() => {
             cn(
               'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               props.task.done
-                ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
+                ? 'border-emerald-500 bg-emerald-500/20 text-status-success'
                 : 'border-border bg-card hover:border-primary/70',
             )
           "
@@ -169,7 +169,7 @@ const cadenceLabel = computed(() => {
               <Lock class="h-2.5 w-2.5" />
               Blocked by {{ unmetPrereqTitles.join(', ') }}
             </Badge>
-            <span v-else class="text-[11px] text-emerald-400/90">Ready</span>
+            <span v-else class="text-[11px] text-status-success">Ready</span>
 
             <Badge
               v-if="cadenceLabel"

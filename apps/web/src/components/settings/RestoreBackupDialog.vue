@@ -250,8 +250,8 @@ function handleConfirm(): void {
         v-if="selectedMode === 'replace' && props.localSummary.totalRecords > 0"
         class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs"
       >
-        <div class="flex items-start gap-2 text-rose-200 min-w-0 flex-1">
-          <ShieldAlert aria-hidden="true" class="h-4 w-4 shrink-0 mt-0.5 text-rose-300" />
+        <div class="flex items-start gap-2 text-status-danger min-w-0 flex-1">
+          <ShieldAlert aria-hidden="true" class="h-4 w-4 shrink-0 mt-0.5 text-status-danger" />
           <span>
             Replace mode will remove {{ props.localSummary.totalRecords }} current local
             {{ props.localSummary.totalRecords === 1 ? 'record' : 'records' }} not present in this
@@ -275,7 +275,7 @@ function handleConfirm(): void {
         v-if="props.restoreError"
         role="alert"
         data-testid="restore-dialog-error"
-        class="rounded-md border border-destructive/50 bg-destructive/15 px-3 py-2 text-xs text-rose-200"
+        class="rounded-md border border-destructive/50 bg-destructive/15 px-3 py-2 text-xs text-status-danger"
       >
         {{ props.restoreError }}
       </p>

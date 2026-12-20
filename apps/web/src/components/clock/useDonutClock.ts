@@ -10,6 +10,7 @@ import {
   type MuscleGroup,
   type MusclePalette,
   type ResolvedComparisonRing,
+  type ThemeSurface,
   type TimeBlock,
   type TimeInterval,
 } from '@trycycle/shared';
@@ -21,6 +22,7 @@ import {
   drawClockFace,
   drawCurrentTimeHand,
   drawHourTicks,
+  drawOuterTelemetryBezel,
   drawRingTrack,
   formatClockMinute,
   makeArcGen,
@@ -48,6 +50,7 @@ export interface UseDonutClockOptions {
   blocks: Ref<readonly TimeBlock[]>;
   comparisonRings: Ref<readonly ResolvedComparisonRing[]>;
   palette: Ref<MusclePalette>;
+  theme?: Ref<ThemeSurface>;
   lens: Ref<DonutLens>;
   use24HourClock: Ref<boolean>;
   sunriseHour: Ref<number>;
@@ -251,11 +254,12 @@ export function useDonutClock(options: UseDonutClockOptions) {
         'data-ring-preset': ring.preset,
         'aria-label': `Comparison ring: ${ring.label} (${ring.subtitle})`,
       });
+      const isLight = (options.theme?.value ?? 'dark') === 'light';
       drawRingTrack(
         ringGroup,
         (innerR + outerR) / 2,
         layout.outerRingWidth,
-        'rgba(148,163,184,0.09)',
+        isLight ? 'rgba(15, 17, 21, 0.06)' : 'rgba(255, 255, 255, 0.055)',
       );
 
       const arcGen = makeArcGen(innerR, outerR, 0.008, 2.5);
@@ -290,11 +294,12 @@ export function useDonutClock(options: UseDonutClockOptions) {
       ['resize-end', target.endAngle, 'end'],
     ] as const) {
       const pos = clockAngleToCartesian(angle, midR);
+      const isLight = (options.theme?.value ?? 'dark') === 'light';
       applySvgAttrs(layer.append('circle'), {
         cx: pos.x,
         cy: pos.y,
         r: 7,
-        fill: '#0F172A',
+        fill: isLight ? '#FFFFFF' : '#0B0C0F',
         stroke: target.stroke,
         'stroke-width': 2,
         class: `resize-handle resize-handle-${name}`,
@@ -318,7 +323,17 @@ export function useDonutClock(options: UseDonutClockOptions) {
       class: 'interactive-ring',
       'data-testid': 'donut-interactive-ring',
     });
-    drawRingTrack(ringGroup, midR, layout.innerRingWidth);
+    const isLight = (options.theme?.value ?? 'dark') === 'light';
+    const gapIdleFill = isLight ? 'rgba(15, 17, 21, 0.03)' : 'rgba(255, 255, 255, 0.035)';
+    const gapHoverFill = isLight ? 'rgba(224, 68, 15, 0.12)' : 'rgba(255, 85, 26, 0.16)';
+    const gapStroke = isLight ? 'rgba(15, 17, 21, 0.24)' : 'rgba(148, 163, 184, 0.28)';
+
+    drawRingTrack(
+      ringGroup,
+      midR,
+      layout.innerRingWidth,
+      isLight ? 'rgba(15, 17, 21, 0.065)' : 'rgba(255, 255, 255, 0.06)',
+    );
 
     const gapArcGen = makeArcGen(innerR + 2, outerR - 2, 0.01, 3);
     const gapHint = options.gapActionHint ?? 'Activate to view task suggestions.';
@@ -329,8 +344,8 @@ export function useDonutClock(options: UseDonutClockOptions) {
 
       applySvgAttrs(ringGroup.append('path'), {
         d: gapArcGen(geom) ?? '',
-        fill: 'rgba(148, 163, 184, 0.06)',
-        stroke: 'rgba(148, 163, 184, 0.25)',
+        fill: gapIdleFill,
+        stroke: gapStroke,
         'stroke-width': 1,
         'stroke-dasharray': '3,4',
         class: 'donut-gap-wedge',
@@ -343,11 +358,11 @@ export function useDonutClock(options: UseDonutClockOptions) {
       })
         .style('cursor', 'pointer')
         .on('mouseenter focus', function () {
-          d3.select(this).attr('fill', 'rgba(56, 189, 248, 0.16)');
+          d3.select(this).attr('fill', gapHoverFill);
           hoveredItem.value = { kind: 'gap', gap };
         })
         .on('mouseleave blur', function () {
-          d3.select(this).attr('fill', 'rgba(148, 163, 184, 0.06)');
+          d3.select(this).attr('fill', gapIdleFill);
           hoveredItem.value = null;
         })
         .on('click', () => options.onSelectGap(gap))
@@ -460,11 +475,17 @@ export function useDonutClock(options: UseDonutClockOptions) {
     });
     currentSvgElement = svg.node();
 
-    appendClockDefs(svg, { idPrefix, blockedSwatch: options.palette.value.blocked });
+    const activeTheme = options.theme?.value ?? 'dark';
+    appendClockDefs(svg, {
+      idPrefix,
+      blockedSwatch: options.palette.value.blocked,
+      theme: activeTheme,
+    });
     const g = svg.append('g').attr('transform', `translate(${size / 2}, ${size / 2})`);
     const layout = computeRingLayout(size, options.comparisonRings.value.length);
     const outermostRadius = drawComparisonRings(g, layout);
 
+    drawOuterTelemetryBezel(g, outermostRadius, options.use24HourClock.value, activeTheme);
     drawInnerInteractiveRing(g, layout);
     drawClockFace(g, {
       idPrefix,
@@ -472,10 +493,17 @@ export function useDonutClock(options: UseDonutClockOptions) {
       sunriseHour: options.sunriseHour.value,
       sunsetHour: options.sunsetHour.value,
       use24HourClock: options.use24HourClock.value,
+      theme: activeTheme,
     });
-    drawHourTicks(g, layout.clockRadius, options.use24HourClock.value);
+    drawHourTicks(g, layout.clockRadius, options.use24HourClock.value, activeTheme);
     if (options.showTimeIndicator.value) {
-      drawCurrentTimeHand(g, outermostRadius + 6, currentTime.value, options.use24HourClock.value);
+      drawCurrentTimeHand(
+        g,
+        outermostRadius + 5,
+        currentTime.value,
+        options.use24HourClock.value,
+        activeTheme,
+      );
     }
     if (focusedId) {
       const escaped = focusedId.replace(/"/g, '\\"');
@@ -507,6 +535,7 @@ export function useDonutClock(options: UseDonutClockOptions) {
       options.blocks,
       options.comparisonRings,
       options.palette,
+      () => options.theme?.value ?? 'dark',
       options.lens,
       options.use24HourClock,
       options.sunriseHour,

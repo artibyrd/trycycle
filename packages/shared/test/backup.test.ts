@@ -468,4 +468,37 @@ describe('Portable JSON Backup Schema & Validator (@trycycle/shared)', () => {
     expect(data.projects[0]?.title).toBe('Ship Backup Feature');
     expect(data.tasks[0]?.statProfile.analytical).toBe(-2);
   });
+
+  it('round-trips optional preferences.themeMode and accepts legacy backups without themeMode', () => {
+    const data = makeFullData();
+    const withTheme = createBackupSnapshot(data, {
+      exportedAt: EXPORTED_AT,
+      preferences: {
+        paletteId: 'default',
+        location: null,
+        use24HourClock: true,
+        themeMode: 'solar',
+      },
+    });
+    const parsedWithTheme = parseBackupJson(serializeBackupJson(withTheme));
+    expect(parsedWithTheme.backup.preferences?.themeMode).toBe('solar');
+
+    const legacy = createBackupSnapshot(data, {
+      exportedAt: EXPORTED_AT,
+      preferences: {
+        paletteId: 'deuteranopia',
+        location: null,
+        use24HourClock: false,
+      },
+    });
+    const parsedLegacy = parseBackupJson(serializeBackupJson(legacy));
+    expect(parsedLegacy.backup.preferences?.themeMode).toBeUndefined();
+    expect(parsedLegacy.backup.preferences?.paletteId).toBe('deuteranopia');
+
+    const badTheme = JSON.stringify({
+      ...withTheme,
+      preferences: { ...withTheme.preferences, themeMode: 'neon-disco' },
+    });
+    expect(() => parseBackupJson(badTheme)).toThrow(ValidationError);
+  });
 });

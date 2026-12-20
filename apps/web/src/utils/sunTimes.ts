@@ -1,5 +1,6 @@
 import { computed, type Ref } from 'vue';
 import SunCalc from 'suncalc';
+import type { ThemeSurface } from '@trycycle/shared';
 
 export interface UserLocation {
   name: string;
@@ -13,6 +14,9 @@ const DEFAULT_SUNRISE = 6;
 
 /** Default sunset hour when no location is set (6:00 PM). */
 const DEFAULT_SUNSET = 18;
+
+/** Standard SunCalc sunrise/sunset horizon angle (-0.833° in radians). */
+const HORIZON_ALTITUDE_RAD = (-0.833 * Math.PI) / 180;
 
 /**
  * Converts a Date to a fractional hour (0–24) in solar local time
@@ -49,6 +53,30 @@ export function getSunTimes(
     : dateToSolarHour(times.sunset, location.longitude);
 
   return { sunriseHour, sunsetHour };
+}
+
+/**
+ * Resolves the active Auto Solar theme ('light' during daylight, 'dark' at night).
+ * When a location is configured, computes the instantaneous solar altitude via SunCalc
+ * so timezone/DST offsets and UTC day rollovers cannot skew transitions.
+ * Falls back to local wall-clock 06:00–18:00 when no location is set.
+ */
+export function resolveSolarTheme(
+  location: Pick<UserLocation, 'latitude' | 'longitude'> | null,
+  now: Date,
+): ThemeSurface {
+  if (!location) {
+    const localHour = now.getHours() + now.getMinutes() / 60;
+    return localHour >= DEFAULT_SUNRISE && localHour < DEFAULT_SUNSET ? 'light' : 'dark';
+  }
+
+  const pos = SunCalc.getPosition(now, location.latitude, location.longitude);
+  if (!Number.isFinite(pos.altitude)) {
+    const localHour = now.getHours() + now.getMinutes() / 60;
+    return localHour >= DEFAULT_SUNRISE && localHour < DEFAULT_SUNSET ? 'light' : 'dark';
+  }
+
+  return pos.altitude >= HORIZON_ALTITUDE_RAD ? 'light' : 'dark';
 }
 
 /**

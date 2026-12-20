@@ -362,7 +362,7 @@ async function handleSubmit(): Promise<void> {
         </div>
       </div>
 
-      <p v-if="errorMessage" role="alert" class="text-xs font-medium text-rose-400">
+      <p v-if="errorMessage" role="alert" class="text-xs font-medium text-status-danger">
         {{ errorMessage }}
       </p>
     </form>

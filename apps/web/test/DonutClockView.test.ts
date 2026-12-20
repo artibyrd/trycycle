@@ -523,8 +523,8 @@ describe('DonutClockView & DashboardView (Slice 3.3)', () => {
         outerCount === 0
           ? layout.innerRingEnd
           : layout.innerRingEnd + outerCount * (layout.ringGap + layout.outerRingWidth);
-      expect(outermost).toBeGreaterThanOrEqual(280);
-      expect(outermost).toBeLessThanOrEqual(290);
+      expect(outermost).toBeGreaterThanOrEqual(252);
+      expect(outermost).toBeLessThanOrEqual(260);
     }
 
     const settings = useSettingsStore();
@@ -533,6 +533,7 @@ describe('DonutClockView & DashboardView (Slice 3.3)', () => {
     const labels24 = wrapper.findAll('.clock-hour-label').map((el) => el.text());
     expect(labels24).toContain('0');
     expect(labels24).toContain('18');
+    expect(wrapper.find('[data-testid="clock-telemetry-bezel"]').text()).toContain('12:00 · NOON');
 
     await settings.setUse24HourClock(false);
     await flushPromises();
@@ -541,6 +542,7 @@ describe('DonutClockView & DashboardView (Slice 3.3)', () => {
     expect(labels12).toContain('12a');
     expect(labels12).toContain('6p');
     expect(labels12).toContain('2p');
+    expect(wrapper.find('[data-testid="clock-telemetry-bezel"]').text()).toContain('12P · NOON');
 
     // Verify solar orientation: Noon (12p) & Sun sit at top (y < 0), Midnight (12a) & Moon at bottom (y > 0),
     // Sunrise (6a) on left (x < 0), and Sunset (6p) on right (x > 0).

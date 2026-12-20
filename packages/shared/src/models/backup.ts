@@ -1,4 +1,4 @@
-import { PALETTE_IDS, type PaletteId } from './palettes';
+import { PALETTE_IDS, THEME_MODES, type PaletteId, type ThemeMode } from './palettes';
 import {
   type DailyLog,
   type DayTemplate,
@@ -34,6 +34,7 @@ export interface BackupPreferences {
   paletteId: PaletteId;
   location: BackupUserLocation | null;
   use24HourClock: boolean;
+  themeMode?: ThemeMode;
 }
 
 export type BackupDataPayload = SyncDeltaPayload;
@@ -68,6 +69,7 @@ export interface ParsedBackupResult {
 }
 
 const VALID_PALETTE_IDS = new Set<PaletteId>(PALETTE_IDS);
+const VALID_THEME_MODES = new Set<ThemeMode>(THEME_MODES);
 
 function getOwn(obj: Record<string, unknown>, key: string): unknown {
   return Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : undefined;
@@ -86,11 +88,15 @@ function cloneLocation(location: BackupUserLocation): BackupUserLocation {
 }
 
 function clonePreferences(prefs: BackupPreferences): BackupPreferences {
-  return {
+  const cloned: BackupPreferences = {
     paletteId: prefs.paletteId,
     location: prefs.location ? cloneLocation(prefs.location) : null,
     use24HourClock: prefs.use24HourClock,
   };
+  if (prefs.themeMode !== undefined) {
+    cloned.themeMode = prefs.themeMode;
+  }
+  return cloned;
 }
 
 function cloneProject(project: Project): Project {
@@ -271,11 +277,17 @@ function validateBackupPreferences(raw: unknown, field: string): BackupPreferenc
       ? null
       : validateBackupLocation(rawLocation, `${field}.location`);
 
-  return {
+  const rawThemeMode = getOwn(raw, 'themeMode');
+  const prefs: BackupPreferences = {
     paletteId,
     location,
     use24HourClock,
   };
+  if (rawThemeMode !== undefined && rawThemeMode !== null) {
+    prefs.themeMode = assertEnum(rawThemeMode, VALID_THEME_MODES, `${field}.themeMode`);
+  }
+
+  return prefs;
 }
 
 function assertUniqueIds<T extends { id: string }>(records: readonly T[], field: string): void {

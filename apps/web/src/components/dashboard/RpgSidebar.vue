@@ -86,7 +86,7 @@ const loopTriggers = computed(() => [
     done: Boolean(dailyLog.value?.morningCheckedIn),
     statusText: dailyLog.value?.morningCheckedIn ? 'Done' : 'Check-in',
     tone: dailyLog.value?.morningCheckedIn
-      ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15'
+      ? 'border-emerald-500/35 bg-emerald-500/10 text-status-success hover:bg-emerald-500/15'
       : 'border-amber-500/35 bg-amber-500/10 text-amber-200 hover:bg-amber-500/15',
   },
   {
@@ -95,7 +95,7 @@ const loopTriggers = computed(() => [
     done: Boolean(dailyLog.value?.eveningReconciled),
     statusText: dailyLog.value?.eveningReconciled ? 'Done' : 'Wrap-up',
     tone: dailyLog.value?.eveningReconciled
-      ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15'
+      ? 'border-emerald-500/35 bg-emerald-500/10 text-status-success hover:bg-emerald-500/15'
       : 'border-border bg-secondary/40 text-muted-foreground hover:border-primary/40 hover:text-foreground',
   },
 ]);
@@ -242,7 +242,7 @@ function formatHoursAgo(hours: number): string {
               {{ row.muscle }}
               <AlertTriangle
                 v-if="row.inRedZone"
-                class="h-3 w-3 text-rose-400"
+                class="h-3 w-3 text-status-danger"
                 :aria-label="`${row.muscle} red-zone warning`"
               />
             </span>
@@ -251,7 +251,7 @@ function formatHoursAgo(hours: number): string {
                 <span
                   :data-testid="`rpg-current-${row.muscle}`"
                   class="text-[11px] font-medium"
-                  :class="row.currentInRedZone ? 'text-rose-300' : 'text-muted-foreground'"
+                  :class="row.currentInRedZone ? 'text-status-danger' : 'text-muted-foreground'"
                   >{{ row.current }}%</span
                 >
                 <span class="text-[10px] text-muted-foreground/70" aria-hidden="true">→</span>
@@ -262,15 +262,15 @@ function formatHoursAgo(hours: number): string {
                 class="rounded px-1 text-[10px] font-semibold"
                 :class="
                   row.delta > 0
-                    ? 'bg-emerald-500/15 text-emerald-300'
-                    : 'bg-rose-500/15 text-rose-300'
+                    ? 'bg-emerald-500/15 text-status-success'
+                    : 'bg-rose-500/15 text-status-danger'
                 "
                 >{{ row.delta > 0 ? `+${row.delta}` : row.delta }}%</span
               >
               <span
                 :data-testid="`dashboard-reserve-${row.muscle}`"
                 class="font-semibold"
-                :class="row.inRedZone ? 'text-rose-300' : ''"
+                :class="row.inRedZone ? 'text-status-danger' : ''"
                 :style="row.inRedZone ? undefined : { color: row.swatch.stroke }"
                 >{{ row.effective }}%</span
               >
@@ -380,7 +380,7 @@ function formatHoursAgo(hours: number): string {
     <Card data-testid="rpg-momentum-card">
       <CardHeader class="pb-3">
         <CardTitle class="flex items-center gap-2 text-base">
-          <Flame class="h-4 w-4 text-amber-400" />
+          <Flame class="h-4 w-4 text-status-warning" />
           Active Project Momentum
         </CardTitle>
         <CardDescription>Warm context-saving tasks &amp; neglected active projects</CardDescription>

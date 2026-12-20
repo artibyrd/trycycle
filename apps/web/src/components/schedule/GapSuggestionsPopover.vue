@@ -205,7 +205,7 @@ function handleCustomBlock(): void {
               :class="
                 activePreviewSuggestion.projectedEndStats[muscle] <
                 DEFAULT_FATIGUE_CONFIG.redZoneThreshold
-                  ? 'text-rose-400 font-medium'
+                  ? 'text-status-danger font-medium'
                   : 'text-muted-foreground'
               "
             >
@@ -264,14 +264,14 @@ function handleCustomBlock(): void {
                 <span class="text-muted-foreground">Score {{ Math.round(item.score) }}</span>
                 <span
                   v-if="item.breakdown.contextSavingBonus > 0"
-                  class="inline-flex items-center gap-1 text-emerald-300"
+                  class="inline-flex items-center gap-1 text-status-success"
                 >
                   <Sparkles class="h-3 w-3" />
                   Warm +{{ Math.round(item.breakdown.contextSavingBonus) }}
                 </span>
                 <span
                   v-if="item.contextSwitchedMuscles.length > 0"
-                  class="inline-flex items-center gap-1 text-amber-300"
+                  class="inline-flex items-center gap-1 text-status-warning"
                 >
                   <AlertTriangle class="h-3 w-3" />
                   Switch: {{ item.contextSwitchedMuscles.join(', ') }}

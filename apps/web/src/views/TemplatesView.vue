@@ -433,7 +433,7 @@ function handleTemplateDeleted(deletedId: string): void {
             required
           />
         </div>
-        <p v-if="createError" class="text-xs text-rose-300">{{ createError }}</p>
+        <p v-if="createError" class="text-xs text-status-danger">{{ createError }}</p>
       </form>
       <template #footer>
         <Button type="button" variant="outline" @click="createDialogOpen = false">Cancel</Button>

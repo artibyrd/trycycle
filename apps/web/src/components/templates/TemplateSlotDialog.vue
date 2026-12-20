@@ -584,9 +584,9 @@ async function handleSubmit(): Promise<void> {
         v-if="validationIssues.length > 0 || submitError"
         role="alert"
         data-testid="slot-validation-error"
-        class="flex items-start gap-2 rounded-lg border border-destructive/50 bg-destructive/15 p-2.5 text-xs text-rose-200"
+        class="flex items-start gap-2 rounded-lg border border-destructive/50 bg-destructive/15 p-2.5 text-xs text-status-danger"
       >
-        <AlertTriangle class="h-4 w-4 shrink-0 text-rose-300 mt-0.5" />
+        <AlertTriangle class="h-4 w-4 shrink-0 text-status-danger mt-0.5" />
         <div class="space-y-1">
           <p v-for="(issue, idx) in validationIssues" :key="`${issue.code}-${idx}`">
             {{ issue.message }}
@@ -603,7 +603,9 @@ async function handleSubmit(): Promise<void> {
         size="sm"
         :variant="confirmDelete ? 'destructive' : 'ghost'"
         class="mr-auto"
-        :class="confirmDelete ? '' : 'text-rose-300 hover:bg-destructive/15 hover:text-rose-200'"
+        :class="
+          confirmDelete ? '' : 'text-status-danger hover:bg-destructive/15 hover:text-status-danger'
+        "
         :disabled="saving || deleting"
         data-testid="dialog-delete-slot-btn"
         @click="handleDelete"

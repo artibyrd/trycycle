@@ -170,7 +170,7 @@ async function handleDeleteBlock(blockId: string): Promise<void> {
         </span>
         <span>
           Done
-          <strong class="text-emerald-300" data-testid="agenda-summary-done">{{
+          <strong class="text-status-success" data-testid="agenda-summary-done">{{
             formatHoursMinutes(summaryMetrics.done)
           }}</strong>
         </span>

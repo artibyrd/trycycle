@@ -38,15 +38,15 @@ function iconFor(actionId: TodayFocusActionId) {
     aria-label="Current focus"
     data-testid="today-now-pill"
     :data-focus-kind="props.cue.kind"
-    class="w-full max-w-[680px] mx-auto rounded-2xl border border-primary/30 bg-gradient-to-b from-card to-card/75 px-4 py-3.5 shadow-lg shadow-black/20"
+    class="w-full max-w-[680px] mx-auto rounded-xl border border-border border-t-2 border-t-primary bg-card px-4 py-3.5 shadow-sm dark:shadow-lg dark:shadow-black/30"
   >
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div class="min-w-0 flex-1 space-y-1">
         <div
-          class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-primary"
+          class="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-primary"
         >
           <span
-            class="h-1.5 w-1.5 rounded-full bg-primary shadow-[0_0_0_3px_rgba(56,189,248,0.2)]"
+            class="h-1.5 w-1.5 rounded-full bg-primary ring-4 ring-primary/20"
             aria-hidden="true"
           />
           <span data-testid="today-now-eyebrow">{{ props.cue.eyebrow }}</span>
@@ -56,7 +56,7 @@ function iconFor(actionId: TodayFocusActionId) {
           v-if="props.cue.activeBlock"
           type="button"
           data-testid="today-now-title"
-          class="block text-left text-base font-semibold tracking-tight text-foreground hover:text-primary transition-colors cursor-pointer truncate max-w-full"
+          class="block font-display text-left text-base font-bold tracking-tight text-foreground hover:text-primary transition-colors cursor-pointer truncate max-w-full"
           @click="emit('action', 'inspect-block')"
         >
           {{ props.cue.title }}
@@ -64,7 +64,7 @@ function iconFor(actionId: TodayFocusActionId) {
         <h2
           v-else
           data-testid="today-now-title"
-          class="text-base font-semibold tracking-tight text-foreground truncate"
+          class="font-display text-base font-bold tracking-tight text-foreground truncate"
         >
           {{ props.cue.title }}
         </h2>
@@ -90,7 +90,7 @@ function iconFor(actionId: TodayFocusActionId) {
         <p
           v-if="props.cue.breadcrumbNote"
           data-testid="today-now-breadcrumb"
-          class="mt-1.5 flex items-start gap-1.5 rounded-lg bg-background/60 border-l-2 border-primary px-2.5 py-1.5 text-xs text-foreground/90"
+          class="mt-1.5 flex items-start gap-1.5 rounded-lg bg-surface-inset border-l-2 border-primary px-2.5 py-1.5 text-xs text-foreground/90"
         >
           <Bookmark class="h-3.5 w-3.5 shrink-0 mt-0.5 text-primary" />
           <span class="break-words">{{ props.cue.breadcrumbNote }}</span>

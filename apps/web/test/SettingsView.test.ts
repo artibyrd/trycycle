@@ -12,11 +12,11 @@ import {
   serializeBackupJson,
   type TrycycleBackupV1,
 } from '@trycycle/shared';
-import { TrycycleWebDB } from '@/db/dexie';
+import { TrycycleWebDB, getMetaValue } from '@/db/dexie';
 import { createEmptyDeltaPayload, type SyncTransport } from '@/services/syncClient';
 import { useProjectsStore } from '@/stores/projects';
 import { useScheduleStore } from '@/stores/schedule';
-import { useSettingsStore } from '@/stores/settings';
+import { USER_PREFERENCES_KEY, useSettingsStore } from '@/stores/settings';
 import { useSyncStore } from '@/stores/sync';
 import { useTemplatesStore } from '@/stores/templates';
 import SettingsView from '@/views/SettingsView.vue';
@@ -293,6 +293,7 @@ describe('SettingsView Reorganization & Backup/Restore Flow', () => {
     await body.find('[data-testid="restore-confirm-btn"]').trigger('click');
     await vi.waitFor(() => {
       expect(projectsStore.visibleProjects.map((p) => p.title)).toEqual(['Restored From File']);
+      expect(wrapper.find('[data-testid="backup-notice"]').exists()).toBe(true);
     });
     expect(settingsStore.paletteId).toBe('tritanopia');
     expect(settingsStore.use24HourClock).toBe(false);
@@ -327,5 +328,39 @@ describe('SettingsView Reorganization & Backup/Restore Flow', () => {
 
     expect(projectsStore.visibleProjects.map((p) => p.title)).toEqual(['Untouched Project']);
     expect(body.find('[data-testid="restore-confirm-btn"]').exists()).toBe(false);
+  });
+
+  it('switches Appearance & Solar Theme modes and updates active surface + palettes', async () => {
+    const settingsStore = useSettingsStore();
+    await settingsStore.hydrate();
+
+    const wrapper = trackMount(mount(SettingsView, { attachTo: document.body }));
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="settings-theme-card"]').exists()).toBe(true);
+    expect(settingsStore.themeMode).toBe('solar');
+
+    await wrapper.find('[data-testid="theme-mode-light"]').trigger('click');
+    await vi.waitFor(async () => {
+      const saved = await getMetaValue<{ themeMode?: string }>(USER_PREFERENCES_KEY, {}, database);
+      expect(saved.themeMode).toBe('light');
+    });
+    expect(settingsStore.themeMode).toBe('light');
+    expect(settingsStore.resolvedTheme).toBe('light');
+
+    await wrapper.find('[data-testid="theme-mode-dark"]').trigger('click');
+    await vi.waitFor(async () => {
+      const saved = await getMetaValue<{ themeMode?: string }>(USER_PREFERENCES_KEY, {}, database);
+      expect(saved.themeMode).toBe('dark');
+    });
+    expect(settingsStore.themeMode).toBe('dark');
+    expect(settingsStore.resolvedTheme).toBe('dark');
+
+    await wrapper.find('[data-testid="theme-mode-solar"]').trigger('click');
+    await vi.waitFor(async () => {
+      const saved = await getMetaValue<{ themeMode?: string }>(USER_PREFERENCES_KEY, {}, database);
+      expect(saved.themeMode).toBe('solar');
+    });
+    expect(settingsStore.themeMode).toBe('solar');
   });
 });

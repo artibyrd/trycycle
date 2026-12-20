@@ -195,7 +195,7 @@ async function handleSubmit(): Promise<void> {
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="inline-flex items-center gap-1.5 font-medium text-foreground">
-            <Sun class="h-3.5 w-3.5 text-amber-400" />
+            <Sun class="h-3.5 w-3.5 text-solar-sun" />
             {{ carryoverSourceLabel }}
           </span>
           <Badge variant="outline" class="text-[11px] tabular-nums">
@@ -208,7 +208,7 @@ async function handleSubmit(): Promise<void> {
           v-if="carryover.redZoneCarriedMuscles.length > 0"
           class="inline-flex items-center gap-1.5 text-amber-200"
         >
-          <AlertTriangle class="h-3.5 w-3.5 shrink-0 text-amber-400" />
+          <AlertTriangle class="h-3.5 w-3.5 shrink-0 text-status-warning" />
           <span>
             Red-zone carryover (&lt;{{ DEFAULT_FATIGUE_CONFIG.redZoneThreshold }}% yesterday):
             <strong class="capitalize">{{ carryover.redZoneCarriedMuscles.join(', ') }}</strong>
@@ -264,7 +264,7 @@ async function handleSubmit(): Promise<void> {
                   class="font-semibold"
                   :class="
                     morningStats[muscle] < DEFAULT_FATIGUE_CONFIG.redZoneThreshold
-                      ? 'text-rose-400'
+                      ? 'text-status-danger'
                       : ''
                   "
                   :style="
@@ -342,7 +342,7 @@ async function handleSubmit(): Promise<void> {
               <span v-if="effectiveTemplate" class="text-muted-foreground">
                 ({{ effectiveTemplate.name }} · {{ effectiveTemplate.slots.length }} slots)
               </span>
-              <span v-if="existingBlocksCount > 0" class="block text-[11px] text-amber-300">
+              <span v-if="existingBlocksCount > 0" class="block text-[11px] text-status-warning">
                 Replaces planned blocks on this date (done/skipped blocks stay intact).
               </span>
             </span>
