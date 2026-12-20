@@ -1,6 +1,13 @@
 import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
+import type { TrycycleBackupV1 } from '@trycycle/shared';
 import { db, getDirtyKeys, getLastSyncedAt, type TrycycleWebDB } from '@/db/dexie';
+import {
+  exportLocalBackup,
+  restoreLocalBackup,
+  type RestoreBackupOptions,
+  type RestoreBackupResult,
+} from '@/services/backupService';
 import {
   HttpSyncTransport,
   SyncClient,
@@ -8,6 +15,7 @@ import {
   type SyncResult,
   type SyncTransport,
 } from '@/services/syncClient';
+import { useSettingsStore } from '@/stores/settings';
 
 export type SyncStateStatus = 'idle' | 'syncing' | 'offline' | 'unauthorized' | 'error';
 
@@ -41,7 +49,15 @@ export const useSyncStore = defineStore('sync', () => {
     await Promise.all(listeners.map((listener) => listener()));
   }
 
+  function cancelBackgroundSync(): void {
+    if (backgroundTimer !== null) {
+      clearTimeout(backgroundTimer);
+      backgroundTimer = null;
+    }
+  }
+
   function configure(database: TrycycleWebDB, transport: SyncTransport): void {
+    cancelBackgroundSync();
     activeDb = database;
     client = new SyncClient(database, transport);
   }
@@ -126,6 +142,28 @@ export const useSyncStore = defineStore('sync', () => {
     }, delayMs);
   }
 
+  async function exportBackup(
+    nowIso: string = new Date().toISOString(),
+  ): Promise<TrycycleBackupV1> {
+    const settingsStore = useSettingsStore();
+    return exportLocalBackup(activeDb, settingsStore.snapshotPreferences(), nowIso);
+  }
+
+  async function restoreBackup(
+    backup: TrycycleBackupV1,
+    options: RestoreBackupOptions,
+  ): Promise<RestoreBackupResult> {
+    const result = await restoreLocalBackup(activeDb, backup, options);
+    if (result.restoredPreferences) {
+      const settingsStore = useSettingsStore();
+      await settingsStore.hydrate();
+    }
+    await refreshMeta();
+    await notifyDataChanged();
+    scheduleBackgroundSync();
+    return result;
+  }
+
   return {
     status,
     isOnline,
@@ -138,7 +176,10 @@ export const useSyncStore = defineStore('sync', () => {
     refreshMeta,
     syncNow,
     scheduleBackgroundSync,
+    cancelBackgroundSync,
     onDataChanged,
     notifyDataChanged,
+    exportBackup,
+    restoreBackup,
   };
 });
