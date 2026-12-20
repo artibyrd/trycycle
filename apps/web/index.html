@@ -1,13 +1,46 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#090d16" />
-    <title>Trycycle — 24h Energy & Routine Cockpit</title>
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#0b0c0f" />
+    <script>
+      (function () {
+        try {
+          var mode = localStorage.getItem('trycycle:theme-mode') || 'solar';
+          var cached = localStorage.getItem('trycycle:theme-resolved');
+          var resolved;
+          if (mode === 'dark' || mode === 'light') {
+            resolved = mode;
+          } else if (mode === 'system') {
+            resolved =
+              window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+          } else if (cached === 'dark' || cached === 'light') {
+            resolved = cached;
+          } else {
+            var h = new Date().getHours();
+            resolved = h >= 6 && h < 18 ? 'light' : 'dark';
+          }
+          var root = document.documentElement;
+          root.dataset.theme = resolved;
+          root.dataset.themeMode = mode;
+          root.classList.toggle('dark', resolved === 'dark');
+          var cs = document.querySelector('meta[name="color-scheme"]');
+          if (cs) cs.content = mode === 'system' ? 'light dark' : resolved;
+          var tc = document.querySelector('meta[name="theme-color"]');
+          if (tc) tc.content = resolved === 'dark' ? '#0b0c0f' : '#f3f4f6';
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>Trycycle — 24h Solar Routine &amp; Energy Cockpit</title>
   </head>
   <body
-    class="bg-background text-foreground antialiased selection:bg-primary/30 selection:text-foreground"
+    class="bg-background text-foreground antialiased selection:bg-primary/25 selection:text-foreground"
   >
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>

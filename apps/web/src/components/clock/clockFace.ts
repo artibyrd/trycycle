@@ -5,6 +5,7 @@ import {
   pointToMinute,
   type ColorSwatch,
   type ContinuousArcGeometry,
+  type ThemeSurface,
 } from '@trycycle/shared';
 import { formatClockMinute } from '@/utils/timeFormat';
 
@@ -40,6 +41,7 @@ type SvgElementSelection = d3.Selection<SVGElement, unknown, null, undefined>;
 export interface ClockDefsOptions {
   idPrefix: string;
   blockedSwatch: ColorSwatch;
+  theme?: ThemeSurface;
 }
 
 export interface ClockFaceOptions {
@@ -48,6 +50,7 @@ export interface ClockFaceOptions {
   sunriseHour: number;
   sunsetHour: number;
   use24HourClock: boolean;
+  theme?: ThemeSurface;
 }
 
 export interface RingLayout {
@@ -109,7 +112,8 @@ export function clockAngleToCartesian(angleRad: number, radius: number): { x: nu
  * for 0..3 outer comparison rings without artificial pixel ceilings.
  */
 export function computeRingLayout(size: number, outerRingCount: number): RingLayout {
-  const maxRadius = Math.max(96, size / 2 - 14);
+  // Reserve 44px perimeter headroom so outer bezel + 06:00/18:00 cardinal labels never clip inside viewBox
+  const maxRadius = Math.max(84, size / 2 - 44);
   const clampedOuter = Math.min(3, Math.max(0, outerRingCount));
   const clockRatios = [0.57, 0.48, 0.42, 0.37] as const;
   const clockRadius = Math.max(54, maxRadius * (clockRatios[clampedOuter] ?? 0.57));
@@ -166,10 +170,11 @@ export function appendClockDefs(
   svg: d3.Selection<SVGSVGElement, unknown, null, undefined>,
   options: ClockDefsOptions,
 ): void {
-  const { idPrefix, blockedSwatch } = options;
+  const { idPrefix, blockedSwatch, theme = 'dark' } = options;
+  const isLight = theme === 'light';
   const defs = svg.append('defs');
 
-  // Night sky gradient (bottom half: twilight horizon at top -> deep midnight at bottom)
+  // Night sky gradient (bottom half: twilight horizon at top -> deep carbon night at bottom)
   const nightGrad = applySvgAttrs(defs.append('linearGradient'), {
     id: `${idPrefix}-night-sky`,
     x1: '0%',
@@ -177,14 +182,22 @@ export function appendClockDefs(
     x2: '0%',
     y2: '100%',
   });
-  appendGradientStops(nightGrad as unknown as SvgElementSelection, [
-    ['0%', 'hsl(216, 40%, 22%)'],
-    ['25%', 'hsl(224, 44%, 15%)'],
-    ['60%', 'hsl(228, 50%, 10%)'],
-    ['100%', 'hsl(230, 56%, 7%)'],
-  ]);
+  appendGradientStops(
+    nightGrad as unknown as SvgElementSelection,
+    isLight
+      ? [
+          ['0%', '#293245'],
+          ['55%', '#1B2230'],
+          ['100%', '#111621'],
+        ]
+      : [
+          ['0%', '#171C29'],
+          ['55%', '#0F131C'],
+          ['100%', '#090B11'],
+        ],
+  );
 
-  // Day sky gradient (top half: deep zenith blue at top -> warm golden horizon at bottom)
+  // Day sky gradient (top half: zenith cerulean -> warm solar amber horizon)
   const dayGrad = applySvgAttrs(defs.append('linearGradient'), {
     id: `${idPrefix}-day-sky`,
     x1: '0%',
@@ -192,13 +205,22 @@ export function appendClockDefs(
     x2: '0%',
     y2: '100%',
   });
-  appendGradientStops(dayGrad as unknown as SvgElementSelection, [
-    ['0%', 'hsl(216, 66%, 42%)'],
-    ['32%', 'hsl(209, 68%, 50%)'],
-    ['66%', 'hsl(200, 66%, 56%)'],
-    ['86%', 'hsl(44, 62%, 64%)'],
-    ['100%', 'hsl(35, 76%, 56%)'],
-  ]);
+  appendGradientStops(
+    dayGrad as unknown as SvgElementSelection,
+    isLight
+      ? [
+          ['0%', '#2468A0'],
+          ['55%', '#4993C4'],
+          ['86%', '#D99E57'],
+          ['100%', '#DE8E45'],
+        ]
+      : [
+          ['0%', '#1C4D7A'],
+          ['55%', '#2B6E9E'],
+          ['86%', '#A8743F'],
+          ['100%', '#C97B36'],
+        ],
+  );
 
   const depthGrad = applySvgAttrs(defs.append('radialGradient'), {
     id: `${idPrefix}-center-depth`,
@@ -400,16 +422,17 @@ export function drawClockFace(g: SvgGroupSelection, options: ClockFaceOptions): 
     fill: `url(#${idPrefix}-center-depth)`,
     'pointer-events': 'none',
   });
+  const isLight = (options.theme ?? 'dark') === 'light';
   applySvgAttrs(faceGroup.append('circle'), {
     r: radius,
     fill: 'none',
-    stroke: 'rgba(255, 255, 255, 0.18)',
+    stroke: isLight ? 'rgba(15, 17, 21, 0.22)' : 'rgba(255, 255, 255, 0.2)',
     'stroke-width': 1.5,
   });
 
   const labelRadius = radius - Math.max(14, Math.round(radius * 0.115));
-  const cardinalFont = `${Math.max(10, Math.min(14, Math.round(radius * 0.09)))}px`;
-  const regularFont = `${Math.max(9, Math.min(12, Math.round(radius * 0.075)))}px`;
+  const cardinalFont = `${Math.max(10, Math.min(13, Math.round(radius * 0.088)))}px`;
+  const regularFont = `${Math.max(9, Math.min(11, Math.round(radius * 0.072)))}px`;
   const cardinalHours = new Set([0, 6, 12, 18]);
   faceGroup
     .selectAll('.clock-hour-label')
@@ -420,8 +443,9 @@ export function drawClockFace(g: SvgGroupSelection, options: ClockFaceOptions): 
     .attr('y', (h) => clockAngleToCartesian(solarMinuteToRadians(h * 60), labelRadius).y)
     .attr('text-anchor', 'middle')
     .attr('dominant-baseline', 'central')
+    .attr('font-family', 'var(--font-mono)')
     .attr('fill', (h) =>
-      cardinalHours.has(h) ? 'rgba(255, 255, 255, 0.94)' : 'rgba(255, 255, 255, 0.68)',
+      cardinalHours.has(h) ? 'rgba(255, 255, 255, 0.96)' : 'rgba(255, 255, 255, 0.68)',
     )
     .attr('font-size', (h) => (cardinalHours.has(h) ? cardinalFont : regularFont))
     .attr('font-weight', (h) => (cardinalHours.has(h) ? '700' : '500'))
@@ -430,9 +454,80 @@ export function drawClockFace(g: SvgGroupSelection, options: ClockFaceOptions): 
 }
 
 /**
- * Renders 24 perimeter hour ticks around the central clock face.
+ * Renders the Velodrome Carbon precision outer telemetry bezel and 4 cardinal callouts
+ * (12P · NOON / 6P / 12A / 6A or 24h equivalents) outside the outermost ring.
  */
-export function drawHourTicks(g: SvgGroupSelection, radius: number, use24HourClock: boolean): void {
+export function drawOuterTelemetryBezel(
+  g: SvgGroupSelection,
+  outerExtent: number,
+  use24HourClock: boolean,
+  theme: ThemeSurface = 'dark',
+): void {
+  const isLight = theme === 'light';
+  const accent = isLight ? '#E0440F' : '#FF551A';
+  const mutedInk = isLight ? '#525967' : '#98A1B3';
+
+  const bezelGroup = applySvgAttrs(g.append('g'), {
+    class: 'clock-telemetry-bezel',
+    'data-testid': 'clock-telemetry-bezel',
+    'pointer-events': 'none',
+  });
+
+  applySvgAttrs(bezelGroup.append('circle'), {
+    r: outerExtent + 7,
+    fill: 'none',
+    stroke: accent,
+    'stroke-opacity': isLight ? 0.28 : 0.24,
+    'stroke-width': 1.1,
+  });
+
+  const callouts: ReadonlyArray<{
+    hour: number;
+    label: string;
+    radiusOffset: number;
+    anchor: 'middle' | 'start' | 'end';
+  }> = use24HourClock
+    ? [
+        { hour: 12, label: '12:00 · NOON', radiusOffset: 18, anchor: 'middle' },
+        { hour: 18, label: '18:00', radiusOffset: 12, anchor: 'start' },
+        { hour: 0, label: '00:00', radiusOffset: 18, anchor: 'middle' },
+        { hour: 6, label: '06:00', radiusOffset: 12, anchor: 'end' },
+      ]
+    : [
+        { hour: 12, label: '12P · NOON', radiusOffset: 18, anchor: 'middle' },
+        { hour: 18, label: '6P', radiusOffset: 12, anchor: 'start' },
+        { hour: 0, label: '12A', radiusOffset: 18, anchor: 'middle' },
+        { hour: 6, label: '6A', radiusOffset: 12, anchor: 'end' },
+      ];
+
+  for (const { hour, label, radiusOffset, anchor } of callouts) {
+    const pos = clockAngleToCartesian(solarMinuteToRadians(hour * 60), outerExtent + radiusOffset);
+    applySvgAttrs(bezelGroup.append('text'), {
+      x: pos.x,
+      y: pos.y,
+      'text-anchor': anchor,
+      'dominant-baseline': 'central',
+      'font-family': 'var(--font-mono)',
+      'font-size': '9.5px',
+      'font-weight': '700',
+      'letter-spacing': '0.05em',
+      fill: hour === 12 ? accent : mutedInk,
+    }).text(label);
+  }
+}
+
+/**
+ * Renders 24 perimeter hour ticks around the central clock face with Race Orange cardinals.
+ */
+export function drawHourTicks(
+  g: SvgGroupSelection,
+  radius: number,
+  use24HourClock: boolean,
+  theme: ThemeSurface = 'dark',
+): void {
+  const isLight = theme === 'light';
+  const accent = isLight ? '#E0440F' : '#FF551A';
+  const minorStroke = isLight ? 'rgba(15, 17, 21, 0.34)' : 'rgba(255, 255, 255, 0.26)';
   const cardinalHours = new Set([0, 6, 12, 18]);
   const ticksGroup = g.append('g').attr('class', 'clock-hour-ticks');
 
@@ -447,30 +542,50 @@ export function drawHourTicks(g: SvgGroupSelection, radius: number, use24HourClo
       y1: start.y,
       x2: end.x,
       y2: end.y,
-      stroke: isCardinal ? 'rgba(255, 255, 255, 0.42)' : 'rgba(255, 255, 255, 0.16)',
-      'stroke-width': isCardinal ? 1.8 : 1,
+      stroke: isCardinal ? accent : minorStroke,
+      'stroke-width': isCardinal ? 2 : 1.1,
       'stroke-linecap': 'round',
     });
     tickGroup.append('title').text(formatClockMinute(h * 60, use24HourClock));
   }
 }
 
+function formatRemainingDay(remainingMinutes: number): string {
+  const safe = Math.max(0, Math.round(remainingMinutes));
+  const h = Math.floor(safe / 60);
+  const m = safe % 60;
+  if (h === 0) return `${m}m left`;
+  if (m === 0) return `${h}h left`;
+  return `${h}h ${m}m left`;
+}
+
 /**
- * Renders the live current-time indicator hand extending past the outermost ring.
+ * Renders the Velodrome Carbon Race Orange current-time indicator hand and center telemetry pill.
  */
 export function drawCurrentTimeHand(
   g: SvgGroupSelection,
   outerExtent: number,
   currentTime: Date,
   use24HourClock: boolean,
+  theme: ThemeSurface = 'dark',
 ): void {
+  const isLight = theme === 'light';
+  const accent = isLight ? '#E0440F' : '#FF551A';
+  const pillFill = isLight ? '#FFFFFF' : '#0B0C0F';
+  const pillInk = isLight ? '#0F1115' : '#FFFFFF';
+  const ringStroke = isLight ? '#F3F4F6' : '#0B0C0F';
+
   const minutes = currentTime.getHours() * 60 + currentTime.getMinutes();
-  const tip = clockAngleToCartesian(solarMinuteToRadians(minutes), outerExtent);
+  const formattedNow = formatClockMinute(minutes, use24HourClock);
+  const remainingText = formatRemainingDay(1440 - minutes);
+  const angle = solarMinuteToRadians(minutes);
+  const tip = clockAngleToCartesian(angle, outerExtent);
+
   const handGroup = applySvgAttrs(g.append('g'), {
     class: 'clock-time-hand',
     'data-testid': 'clock-time-hand',
     'pointer-events': 'none',
-    'aria-label': `Current time: ${formatClockMinute(minutes, use24HourClock)}`,
+    'aria-label': `Current time: ${formattedNow}`,
   });
 
   applySvgAttrs(handGroup.append('line'), {
@@ -478,15 +593,50 @@ export function drawCurrentTimeHand(
     y1: 0,
     x2: tip.x,
     y2: tip.y,
-    stroke: 'rgba(248, 113, 113, 0.9)',
-    'stroke-width': 2,
+    stroke: accent,
+    'stroke-width': 2.2,
     'stroke-linecap': 'round',
   });
-  applySvgAttrs(handGroup.append('circle'), { cx: tip.x, cy: tip.y, r: 3.5, fill: '#F87171' });
   applySvgAttrs(handGroup.append('circle'), {
+    cx: tip.x,
+    cy: tip.y,
     r: 4,
-    fill: '#F87171',
-    stroke: '#0F172A',
-    'stroke-width': 1.2,
+    fill: accent,
+    stroke: ringStroke,
+    'stroke-width': 1.4,
   });
+
+  // Velodrome Carbon center telemetry hub pill
+  const hubGroup = applySvgAttrs(handGroup.append('g'), {
+    class: 'clock-telemetry-hub',
+    'data-testid': 'clock-telemetry-hub',
+  });
+  applySvgAttrs(hubGroup.append('rect'), {
+    x: -38,
+    y: -19,
+    width: 76,
+    height: 38,
+    rx: 9,
+    fill: pillFill,
+    stroke: accent,
+    'stroke-width': 1.5,
+  });
+  applySvgAttrs(hubGroup.append('text'), {
+    y: -4,
+    'text-anchor': 'middle',
+    'dominant-baseline': 'central',
+    'font-family': 'var(--font-mono)',
+    'font-size': '12px',
+    'font-weight': '700',
+    fill: pillInk,
+  }).text(formattedNow);
+  applySvgAttrs(hubGroup.append('text'), {
+    y: 10,
+    'text-anchor': 'middle',
+    'dominant-baseline': 'central',
+    'font-family': 'var(--font-mono)',
+    'font-size': '8.5px',
+    'font-weight': '600',
+    fill: accent,
+  }).text(remainingText);
 }

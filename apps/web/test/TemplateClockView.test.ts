@@ -147,7 +147,9 @@ describe('TemplatesView Clock View & Switcher', () => {
     // 1-click preset updates energy summary; Fine-tune expands the 5-muscle matrix on demand
     await body.find('[data-testid="slot-preset-workout"]').trigger('click');
     await flushPromises();
-    expect(body.find('[data-testid="slot-stat-summary"]').text()).toContain('phys');
+    const statSummaryText = body.find('[data-testid="slot-stat-summary"]').text();
+    expect(statSummaryText).toContain('Phys');
+    expect(statSummaryText.toLowerCase()).not.toContain('anal');
 
     await body.find('[data-testid="toggle-stat-editor-btn"]').trigger('click');
     await flushPromises();

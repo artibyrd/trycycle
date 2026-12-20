@@ -127,7 +127,12 @@ const HOUR_MARKS = [0, 6, 12, 18, 24] as const;
             seg.slot.strictness === 'fixed'
               ? `1px solid ${seg.swatch.stroke}`
               : `1.5px dashed ${seg.swatch.stroke}`,
-          color: seg.slot.strictness === 'fixed' ? '#090d16' : seg.swatch.text,
+          color:
+            seg.slot.strictness === 'fixed'
+              ? settingsStore.resolvedTheme === 'light'
+                ? '#ffffff'
+                : '#0b0c0f'
+              : seg.swatch.text,
         }"
       >
         <span
@@ -165,7 +170,7 @@ const HOUR_MARKS = [0, 6, 12, 18, 24] as const;
         </span>
         <span>
           Open:
-          <strong class="font-medium text-emerald-300">{{
+          <strong class="font-medium text-status-success">{{
             formatHoursSummary(totals.openMinutes)
           }}</strong>
         </span>

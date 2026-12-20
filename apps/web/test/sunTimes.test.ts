@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getSunTimes } from '@/utils/sunTimes';
+import { getSunTimes, resolveSolarTheme } from '@/utils/sunTimes';
 
 describe('getSunTimes solar accuracy', () => {
   it('falls back to 6:00 / 18:00 when no location is configured', () => {
@@ -48,5 +48,33 @@ describe('getSunTimes solar accuracy', () => {
     expect(polarWinter.sunriseHour).toBeLessThan(24);
     expect(polarWinter.sunsetHour).toBeGreaterThanOrEqual(0);
     expect(polarWinter.sunsetHour).toBeLessThan(24);
+  });
+});
+
+describe('resolveSolarTheme Auto Solar daylight detection', () => {
+  it('uses 06:00–18:00 local wall-clock fallback when location is null', () => {
+    expect(resolveSolarTheme(null, new Date(2026, 5, 21, 5, 59))).toBe('dark');
+    expect(resolveSolarTheme(null, new Date(2026, 5, 21, 6, 0))).toBe('light');
+    expect(resolveSolarTheme(null, new Date(2026, 5, 21, 12, 30))).toBe('light');
+    expect(resolveSolarTheme(null, new Date(2026, 5, 21, 17, 59))).toBe('light');
+    expect(resolveSolarTheme(null, new Date(2026, 5, 21, 18, 0))).toBe('dark');
+  });
+
+  it('resolves daylight vs night accurately across UTC day rollovers using instantaneous solar altitude', () => {
+    const denver = { latitude: 39.74, longitude: -104.99 };
+    // 2026-06-21 19:00 UTC = 13:00 MDT (bright midday in Denver)
+    expect(resolveSolarTheme(denver, new Date('2026-06-21T19:00:00Z'))).toBe('light');
+    // 2026-06-22 05:00 UTC = 23:00 MDT previous evening (deep night in Denver)
+    expect(resolveSolarTheme(denver, new Date('2026-06-22T05:00:00Z'))).toBe('dark');
+    // 2026-12-21 23:55 UTC = 16:55 MST (after winter sunset ~16:39 MST in Denver)
+    expect(resolveSolarTheme(denver, new Date('2026-12-21T23:55:00Z'))).toBe('dark');
+    // 2026-12-21 22:00 UTC = 15:00 MST (afternoon daylight in Denver winter)
+    expect(resolveSolarTheme(denver, new Date('2026-12-21T22:00:00Z'))).toBe('light');
+  });
+
+  it('stays dark during Arctic polar night and light during midnight sun', () => {
+    const tromso = { latitude: 69.65, longitude: 18.96 };
+    expect(resolveSolarTheme(tromso, new Date('2026-12-21T11:00:00Z'))).toBe('dark');
+    expect(resolveSolarTheme(tromso, new Date('2026-06-21T23:00:00Z'))).toBe('light');
   });
 });

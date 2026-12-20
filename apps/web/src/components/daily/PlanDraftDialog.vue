@@ -3,6 +3,8 @@ import { computed, ref, useId, watch } from 'vue';
 import {
   DEFAULT_FATIGUE_CONFIG,
   MUSCLE_GROUPS,
+  MUSCLE_LABELS,
+  MUSCLE_SHORT_LABELS,
   blocksOverlap,
   createStatLevels,
   durationMinutes,
@@ -306,13 +308,15 @@ function handleCancel(): void {
         <div class="grid gap-2 sm:grid-cols-5">
           <div v-for="muscle in MUSCLE_GROUPS" :key="muscle" class="space-y-1">
             <div class="flex items-center justify-between text-[11px]">
-              <span class="capitalize text-muted-foreground">{{ muscle.slice(0, 4) }}</span>
+              <span :title="MUSCLE_LABELS[muscle]" class="text-muted-foreground">{{
+                MUSCLE_SHORT_LABELS[muscle]
+              }}</span>
               <span
                 :data-testid="`plan-projected-stat-${muscle}`"
                 class="font-semibold tabular-nums"
                 :class="
                   liveProjectedEndStats[muscle] < DEFAULT_FATIGUE_CONFIG.redZoneThreshold
-                    ? 'text-rose-400'
+                    ? 'text-status-danger'
                     : ''
                 "
                 :style="
@@ -345,9 +349,9 @@ function handleCancel(): void {
               <span
                 :class="
                   Math.round(liveProjectedEndStats[muscle] - baselineEndStats[muscle]) > 0
-                    ? 'text-emerald-300'
+                    ? 'text-status-success'
                     : liveProjectedEndStats[muscle] < DEFAULT_FATIGUE_CONFIG.redZoneThreshold
-                      ? 'text-rose-400 font-medium'
+                      ? 'text-status-danger font-medium'
                       : 'text-muted-foreground'
                 "
               >
@@ -374,7 +378,7 @@ function handleCancel(): void {
         class="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-100 space-y-1"
       >
         <div class="inline-flex items-center gap-1.5 font-medium text-amber-200">
-          <RefreshCw class="h-3.5 w-3.5 text-amber-400" />
+          <RefreshCw class="h-3.5 w-3.5 text-status-warning" />
           Replacing {{ replacedBlocks.length }} planned flexible
           {{ replacedBlocks.length === 1 ? 'block' : 'blocks' }}
         </div>
@@ -424,14 +428,14 @@ function handleCancel(): void {
               </span>
               <span
                 v-if="item.breakdown.contextSavingBonus > 0"
-                class="inline-flex items-center gap-1 text-emerald-300"
+                class="inline-flex items-center gap-1 text-status-success"
               >
                 <Sparkles class="h-3 w-3" />
                 Warm +{{ Math.round(item.breakdown.contextSavingBonus) }}
               </span>
               <span
                 v-if="item.contextSwitchedMuscles.length > 0"
-                class="inline-flex items-center gap-1 text-amber-300"
+                class="inline-flex items-center gap-1 text-status-warning"
               >
                 <AlertTriangle class="h-3 w-3" />
                 Switch Warning: {{ item.contextSwitchedMuscles.join(', ') }}

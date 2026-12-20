@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { MUSCLE_GROUPS, MUSCLE_PALETTES, PALETTE_IDS, type PaletteId } from '../src';
+import {
+  LIGHT_MUSCLE_PALETTES,
+  MUSCLE_GROUPS,
+  MUSCLE_LABELS,
+  MUSCLE_PALETTES,
+  MUSCLE_SHORT_LABELS,
+  PALETTE_IDS,
+  getPalette,
+  type PaletteId,
+} from '../src';
 
-const DARK_CARD_BG = '#101726';
+const DARK_CARD_BG = '#14171D';
+const LIGHT_CARD_BG = '#FFFFFF';
 
 type Rgb = readonly [number, number, number];
 type Matrix3 = readonly [Rgb, Rgb, Rgb];
@@ -110,4 +120,41 @@ describe('MUSCLE_PALETTES dark-cockpit readability & CVD separation', () => {
       expect(minPairwiseDeltaE(fills, paletteId)).toBeGreaterThanOrEqual(25);
     },
   );
+});
+
+describe('LIGHT_MUSCLE_PALETTES light-cockpit readability & CVD separation', () => {
+  it.each(PALETTE_IDS)('%s meets WCAG contrast minimums on light card background', (paletteId) => {
+    const palette = LIGHT_MUSCLE_PALETTES[paletteId];
+    for (const muscle of MUSCLE_GROUPS) {
+      const swatch = palette.muscles[muscle];
+      expect(contrastRatio(swatch.fill, LIGHT_CARD_BG)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(swatch.stroke, LIGHT_CARD_BG)).toBeGreaterThanOrEqual(6.5);
+      expect(contrastRatio(swatch.text, LIGHT_CARD_BG)).toBeGreaterThanOrEqual(10);
+    }
+  });
+
+  it.each(PALETTE_IDS)(
+    '%s keeps all 5 muscle fills clearly distinct in both normal vision and target CVD on light UI',
+    (paletteId) => {
+      const palette = LIGHT_MUSCLE_PALETTES[paletteId];
+      const fills = MUSCLE_GROUPS.map((m) => palette.muscles[m].fill);
+
+      expect(minPairwiseDeltaE(fills, 'default')).toBeGreaterThanOrEqual(34);
+      expect(minPairwiseDeltaE(fills, paletteId)).toBeGreaterThanOrEqual(25);
+    },
+  );
+
+  it('resolves dark or light palettes via getPalette(id, surface) with dark default', () => {
+    expect(getPalette('default')).toEqual(MUSCLE_PALETTES.default);
+    expect(getPalette('deuteranopia', 'dark')).toEqual(MUSCLE_PALETTES.deuteranopia);
+    expect(getPalette('deuteranopia', 'light')).toEqual(LIGHT_MUSCLE_PALETTES.deuteranopia);
+  });
+
+  it('provides clean full and compact labels for every muscle without awkward truncation', () => {
+    for (const muscle of MUSCLE_GROUPS) {
+      expect(MUSCLE_LABELS[muscle].length).toBeGreaterThan(0);
+      expect(MUSCLE_SHORT_LABELS[muscle].length).toBeGreaterThan(0);
+      expect(MUSCLE_SHORT_LABELS[muscle].toLowerCase()).not.toBe('anal');
+    }
+  });
 });

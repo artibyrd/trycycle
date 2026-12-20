@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import {
   MUSCLE_GROUPS,
+  MUSCLE_LABELS,
   createStatLevels,
   type MuscleGroup,
   type StatLevels,
@@ -76,7 +77,7 @@ const cells = computed(() =>
 
     return {
       muscle,
-      shortLabel: muscle.slice(0, 4),
+      label: MUSCLE_LABELS[muscle],
       current,
       effective,
       delta,
@@ -99,7 +100,7 @@ function toggleMuscle(muscle: MuscleGroup): void {
   <section
     aria-label="5-muscle energy reserves"
     data-testid="dashboard-rpg-reserves-card"
-    class="w-full max-w-[680px] mx-auto rounded-2xl border border-border bg-card/70 px-3 py-2.5"
+    class="w-full max-w-[680px] mx-auto rounded-xl border border-border bg-card px-3 py-2.5 shadow-sm dark:shadow-lg dark:shadow-black/25"
   >
     <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
       <button
@@ -124,54 +125,59 @@ function toggleMuscle(muscle: MuscleGroup): void {
         @click="toggleMuscle(cell.muscle)"
       >
         <div class="flex items-center justify-between gap-1 text-[11px] mb-1.5">
-          <span class="capitalize font-medium text-muted-foreground flex items-center gap-1">
+          <span class="font-medium text-muted-foreground flex items-center gap-1 min-w-0">
             <span
               class="h-1.5 w-1.5 rounded-full shrink-0"
               :style="{ backgroundColor: cell.swatch.fill }"
             />
-            <span class="truncate">{{ cell.shortLabel }}</span>
+            <span class="truncate">{{ cell.label }}</span>
             <AlertTriangle
               v-if="cell.inRedZone"
-              class="h-3 w-3 text-rose-400 shrink-0"
+              class="h-3 w-3 text-status-danger shrink-0"
               :aria-label="`${cell.muscle} red-zone warning`"
             />
           </span>
 
-          <span class="inline-flex items-center gap-1 tabular-nums">
+          <span class="inline-flex items-center gap-1 font-mono tabular-nums">
             <span
               v-if="cell.delta !== 0"
               :data-testid="`dashboard-reserve-delta-${cell.muscle}`"
               class="rounded px-1 text-[9px] font-semibold"
               :class="
                 cell.delta > 0
-                  ? 'bg-emerald-500/15 text-emerald-300'
-                  : 'bg-rose-500/15 text-rose-300'
+                  ? 'bg-emerald-500/15 text-status-success'
+                  : 'bg-rose-500/15 text-status-danger'
               "
               >{{ cell.delta > 0 ? `+${cell.delta}` : cell.delta }}%</span
             >
             <span
               :data-testid="`dashboard-reserve-${cell.muscle}`"
               class="font-semibold"
-              :class="cell.inRedZone ? 'text-rose-300' : ''"
+              :class="cell.inRedZone ? 'text-status-danger' : ''"
               :style="cell.inRedZone ? undefined : { color: cell.swatch.stroke }"
               >{{ cell.effective }}%</span
             >
           </span>
         </div>
 
-        <!-- Single-track bar: fill = Now (or EOD on non-today), crisp tick = Projected EOD -->
-        <div class="relative h-2 w-full rounded-full bg-secondary/90">
+        <!-- Velodrome Carbon telemetry bar: fill = Now (or EOD), 30% red-zone hairline, crisp tick = Projected EOD -->
+        <div class="relative h-2 w-full rounded-[2px] bg-secondary">
           <div
-            class="h-full rounded-full transition-all duration-200"
+            class="h-full rounded-[2px] transition-all duration-200"
             :style="{
               width: `${cell.fillPct}%`,
               backgroundColor:
-                cell.inRedZone || cell.currentInRedZone ? '#FB7185' : cell.swatch.fill,
+                cell.inRedZone || cell.currentInRedZone ? 'var(--status-danger)' : cell.swatch.fill,
             }"
           />
           <span
+            class="pointer-events-none absolute -top-0.5 -bottom-0.5 w-px bg-status-danger/65"
+            :style="{ left: `${RED_ZONE_WARN_PCT}%` }"
+            aria-hidden="true"
+          />
+          <span
             v-if="showCurrent"
-            class="pointer-events-none absolute -top-0.5 -bottom-0.5 w-[2px] -translate-x-px rounded-full bg-foreground/90"
+            class="pointer-events-none absolute -top-0.5 -bottom-0.5 w-[2px] -translate-x-px rounded-full bg-foreground"
             :style="{ left: `${cell.tickPct}%` }"
             aria-hidden="true"
           />
@@ -179,7 +185,7 @@ function toggleMuscle(muscle: MuscleGroup): void {
 
         <div
           v-if="showCurrent"
-          class="mt-1 flex items-center justify-between text-[10px] text-muted-foreground tabular-nums"
+          class="mt-1 flex items-center justify-between font-mono text-[10px] text-muted-foreground tabular-nums"
         >
           <span
             ><span :data-testid="`rpg-current-${cell.muscle}`">{{ cell.current }}%</span> now</span

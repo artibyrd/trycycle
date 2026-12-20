@@ -315,6 +315,62 @@ describe('TemplatesView & DashboardView (Slice 2.4)', () => {
     );
   });
 
+  it('supports adding, editing, and removing multiple calendar date overrides simultaneously', async () => {
+    const templatesStore = useTemplatesStore();
+    await templatesStore.createStarterSet('2026-06-01T08:00:00.000Z');
+    const dayOff = templatesStore.visibleTemplates.find((t) => t.name === 'Day Off')!;
+    const weekend = templatesStore.visibleTemplates.find((t) => t.name === 'Weekend')!;
+
+    const wrapper = trackMount(mount(TemplatesView, { attachTo: document.body }));
+
+    // Add first override: 2026-06-10 -> Day Off
+    await wrapper.find('[data-testid="override-date-input"]').setValue('2026-06-10');
+    await flushPromises();
+    await wrapper.find('[data-testid="override-template-select"]').setValue(dayOff.id);
+
+    await vi.waitFor(() => {
+      expect(wrapper.find('[data-testid="date-override-row-2026-06-10"]').exists()).toBe(true);
+    });
+    expect(wrapper.find('[data-testid="active-overrides-count-badge"]').text()).toContain(
+      '1 override',
+    );
+
+    // Click "+ Add Date" -> advances to 2026-06-11 and allows adding a second date override
+    await wrapper.find('[data-testid="add-another-override-btn"]').trigger('click');
+    await flushPromises();
+    expect(
+      (wrapper.find('[data-testid="override-date-input"]').element as HTMLInputElement).value,
+    ).toBe('2026-06-11');
+
+    await wrapper.find('[data-testid="override-template-select"]').setValue(weekend.id);
+
+    await vi.waitFor(() => {
+      expect(wrapper.find('[data-testid="date-override-row-2026-06-11"]').exists()).toBe(true);
+    });
+    expect(wrapper.find('[data-testid="date-override-row-2026-06-10"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="active-overrides-count-badge"]').text()).toContain(
+      '2 overrides',
+    );
+
+    // Edit 2026-06-10 inline to Weekend without disturbing 2026-06-11
+    await wrapper.find('[data-testid="date-override-select-2026-06-10"]').setValue(weekend.id);
+    await flushPromises();
+    expect(
+      (wrapper.find('[data-testid="date-override-select-2026-06-10"]').element as HTMLSelectElement)
+        .value,
+    ).toBe(weekend.id);
+
+    // Remove 2026-06-10 -> 2026-06-11 remains active
+    await wrapper.find('[data-testid="date-override-remove-2026-06-10"]').trigger('click');
+    await vi.waitFor(() => {
+      expect(wrapper.find('[data-testid="date-override-row-2026-06-10"]').exists()).toBe(false);
+    });
+    expect(wrapper.find('[data-testid="date-override-row-2026-06-11"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="active-overrides-count-badge"]').text()).toContain(
+      '1 override',
+    );
+  });
+
   it('displays live active projects, ready/blocked tasks, and today template override on DashboardView', async () => {
     const projectsStore = useProjectsStore();
     const templatesStore = useTemplatesStore();

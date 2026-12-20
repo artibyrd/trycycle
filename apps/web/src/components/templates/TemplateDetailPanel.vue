@@ -323,7 +323,7 @@ async function handleCommitMoveOrResize(payload: {
           <Button
             variant="ghost"
             size="sm"
-            class="text-rose-300 hover:bg-destructive/15 hover:text-rose-200"
+            class="text-status-danger hover:bg-destructive/15 hover:text-status-danger"
             data-testid="delete-template-btn"
             @click="deleteDialogOpen = true"
           >
@@ -371,7 +371,7 @@ async function handleCommitMoveOrResize(payload: {
       data-testid="template-overlap-banner"
       class="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/15 p-3 text-xs text-amber-200"
     >
-      <AlertTriangle class="h-4 w-4 shrink-0 text-amber-300 mt-0.5" />
+      <AlertTriangle class="h-4 w-4 shrink-0 text-status-warning mt-0.5" />
       <div class="space-y-1">
         <div class="font-semibold">Template slot conflict detected</div>
         <p v-for="(issue, idx) in slotIssues" :key="`${issue.code}-${idx}`">
@@ -511,7 +511,7 @@ async function handleCommitMoveOrResize(payload: {
                   <span class="capitalize">· {{ slot.role }}</span>
                   <span
                     v-if="slot.endMinute < slot.startMinute"
-                    class="inline-flex items-center gap-0.5 text-amber-300/90"
+                    class="inline-flex items-center gap-0.5 text-status-warning"
                   >
                     <Moon class="h-3 w-3" />
                     Overnight
@@ -558,7 +558,7 @@ async function handleCommitMoveOrResize(payload: {
                 <Button
                   variant="ghost"
                   size="icon"
-                  class="h-7 w-7 text-muted-foreground hover:text-rose-300"
+                  class="h-7 w-7 text-muted-foreground hover:text-status-danger"
                   :aria-label="`Delete ${slot.label}`"
                   title="Delete slot"
                   :data-testid="`delete-slot-${slot.id}`"

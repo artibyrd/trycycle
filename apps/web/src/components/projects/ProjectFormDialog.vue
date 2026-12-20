@@ -157,7 +157,7 @@ async function handleSubmit(): Promise<void> {
           <p class="text-[11px] leading-snug text-muted-foreground">
             {{ selectedKindHelper }}
           </p>
-          <p v-if="willResetRecurringTasks" class="text-[11px] text-amber-300">
+          <p v-if="willResetRecurringTasks" class="text-[11px] text-status-warning">
             Switching to recurring will reset completed tasks in this project back to open.
           </p>
         </div>
@@ -241,7 +241,7 @@ async function handleSubmit(): Promise<void> {
         </div>
       </div>
 
-      <p v-if="errorMessage" role="alert" class="text-xs font-medium text-rose-400">
+      <p v-if="errorMessage" role="alert" class="text-xs font-medium text-status-danger">
         {{ errorMessage }}
       </p>
     </form>

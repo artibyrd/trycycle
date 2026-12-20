@@ -268,9 +268,19 @@ async function handleFocusAction(actionId: TodayFocusActionId): Promise<void> {
   <div class="mx-auto w-full max-w-[760px] space-y-3.5" data-testid="today-sanctuary-view">
     <!-- Single-Row Quiet Day Bar -->
     <header class="flex flex-wrap items-center justify-between gap-2.5">
-      <div class="flex flex-wrap items-center gap-1.5">
+      <div class="flex flex-wrap items-center gap-2">
         <div
-          class="inline-flex items-center gap-0.5 rounded-lg border border-border bg-card/70 p-0.5"
+          class="hidden sm:inline-flex items-baseline gap-1 pr-2.5 border-r border-border select-none"
+          data-testid="brand-wordmark"
+        >
+          <span class="font-display text-sm font-bold uppercase tracking-[0.07em] text-foreground">
+            Trycycle
+          </span>
+          <span class="font-mono text-[11px] font-semibold text-primary">.today</span>
+        </div>
+
+        <div
+          class="inline-flex items-center gap-0.5 rounded-lg border border-border bg-card/85 p-0.5 shadow-2xs"
         >
           <Button
             type="button"

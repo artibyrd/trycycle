@@ -7,19 +7,26 @@ import {
   Cloud,
   CloudOff,
   FolderKanban,
+  Monitor,
+  Moon,
   RefreshCw,
   Settings,
+  Sun,
+  SunMoon,
   UserCheck,
   UserX,
 } from 'lucide-vue-next';
+import BrandMark from '@/components/shared/BrandMark.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PopoverMenu } from '@/components/ui/popover';
 import { useAuthStore } from '@/stores/auth';
+import { useSettingsStore } from '@/stores/settings';
 import { useSyncStore } from '@/stores/sync';
 
 const route = useRoute();
 const authStore = useAuthStore();
+const settingsStore = useSettingsStore();
 const syncStore = useSyncStore();
 
 interface NavItem {
@@ -119,6 +126,32 @@ const authLabel = computed(() => {
 async function handleManualSync(): Promise<void> {
   await Promise.all([authStore.refreshSession(), syncStore.syncNow()]);
 }
+
+const themeIcon = computed(() => {
+  switch (settingsStore.themeMode) {
+    case 'dark':
+      return Moon;
+    case 'light':
+      return Sun;
+    case 'system':
+      return Monitor;
+    case 'solar':
+    default:
+      return SunMoon;
+  }
+});
+
+const themeTooltip = computed(() => {
+  const modeLabel =
+    settingsStore.themeMode === 'solar'
+      ? `Auto Solar (${settingsStore.resolvedTheme})`
+      : settingsStore.themeMode === 'system'
+        ? `System (${settingsStore.resolvedTheme})`
+        : settingsStore.themeMode === 'light'
+          ? 'Light'
+          : 'Dark';
+  return `Theme: ${modeLabel} — click to cycle`;
+});
 </script>
 
 <template>
@@ -126,16 +159,16 @@ async function handleManualSync(): Promise<void> {
     <!-- Desktop Slim 60px Icon Rail (Option B: Single-Stage Sanctuary) -->
     <aside
       aria-label="Primary navigation"
-      class="hidden md:flex md:w-[60px] md:shrink-0 md:flex-col md:items-center md:justify-between md:sticky md:top-0 md:h-screen md:border-r md:border-border bg-card/60 py-3.5 z-20"
+      class="hidden md:flex md:w-[64px] md:shrink-0 md:flex-col md:items-center md:justify-between md:sticky md:top-0 md:h-screen md:border-r md:border-border bg-card/85 backdrop-blur py-3.5 z-20"
     >
       <div class="flex flex-col items-center gap-3">
         <RouterLink
           to="/"
-          title="Trycycle — Today"
+          title="Trycycle — trycycle.today"
           aria-label="Trycycle home"
-          class="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 border border-primary/35 text-primary transition-colors hover:bg-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          class="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-md shadow-primary/25 transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Clock class="h-4 w-4" />
+          <BrandMark variant="on-primary" :size="24" />
         </RouterLink>
 
         <nav class="flex flex-col items-center gap-1.5 pt-2" aria-label="Main sections">
@@ -164,8 +197,19 @@ async function handleManualSync(): Promise<void> {
         </nav>
       </div>
 
-      <!-- Quiet Rail Utility: Ambient Sync Popover -->
+      <!-- Quiet Rail Utilities: Solar Theme Cycler + Ambient Sync Popover -->
       <div class="flex flex-col items-center gap-2">
+        <button
+          type="button"
+          :title="themeTooltip"
+          :aria-label="themeTooltip"
+          data-testid="rail-theme-btn"
+          class="flex h-9 w-9 items-center justify-center rounded-lg border border-border/80 bg-surface-inset text-primary transition-colors hover:border-primary/40 hover:bg-accent cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          @click="settingsStore.cycleQuickTheme()"
+        >
+          <component :is="themeIcon" class="h-4 w-4" />
+        </button>
+
         <PopoverMenu
           side="right"
           align="end"
@@ -200,7 +244,7 @@ async function handleManualSync(): Promise<void> {
               <div class="flex items-center gap-1.5 text-xs font-medium text-foreground truncate">
                 <UserCheck
                   v-if="authStore.isAuthenticated"
-                  class="h-3.5 w-3.5 text-emerald-400 shrink-0"
+                  class="h-3.5 w-3.5 text-status-success shrink-0"
                 />
                 <UserX v-else class="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                 <span class="truncate">{{ authLabel }}</span>
@@ -244,11 +288,25 @@ async function handleManualSync(): Promise<void> {
         class="md:hidden sticky top-0 z-20 flex h-12 items-center justify-between px-4 border-b border-border bg-background/90 backdrop-blur"
       >
         <div class="flex items-center gap-2">
-          <Clock class="h-4 w-4 text-primary" />
-          <span class="font-semibold text-sm tracking-tight">{{ currentPageTitle }}</span>
+          <span
+            class="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-xs shadow-primary/25"
+          >
+            <BrandMark variant="on-primary" :size="18" />
+          </span>
+          <span class="font-display font-bold text-sm tracking-tight">{{ currentPageTitle }}</span>
         </div>
 
         <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            :title="themeTooltip"
+            :aria-label="themeTooltip"
+            data-testid="mobile-theme-btn"
+            class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-primary hover:bg-accent cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            @click="settingsStore.cycleQuickTheme()"
+          >
+            <component :is="themeIcon" class="h-4 w-4" />
+          </button>
           <PopoverMenu
             side="bottom"
             align="end"

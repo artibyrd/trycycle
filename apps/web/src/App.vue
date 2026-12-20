@@ -22,9 +22,11 @@ const stopDataSync = syncStore.onDataChanged(async () => {
 
 onUnmounted(() => {
   stopDataSync();
+  settingsStore.stopThemeSync();
 });
 
 onMounted(async () => {
+  settingsStore.startThemeSync();
   await Promise.all([
     settingsStore.hydrate(),
     projectsStore.hydrate(),

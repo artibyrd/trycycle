@@ -199,7 +199,7 @@ async function confirmDeleteProject(): Promise<void> {
           type="button"
           variant="ghost"
           size="sm"
-          class="text-rose-300 hover:bg-destructive/15 hover:text-rose-200"
+          class="text-status-danger hover:bg-destructive/15 hover:text-status-danger"
           @click="deleteConfirmOpen = true"
         >
           <Trash2 class="h-3.5 w-3.5" />

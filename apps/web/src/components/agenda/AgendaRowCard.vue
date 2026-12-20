@@ -204,7 +204,7 @@ function handleGrow(): void {
         class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         :class="
           props.block.status === 'done'
-            ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300'
+            ? 'border-emerald-500 bg-emerald-500/20 text-status-success'
             : 'border-border/90 text-transparent hover:border-primary/70'
         "
         @click="toggleDone"
@@ -251,7 +251,7 @@ function handleGrow(): void {
           <span
             v-if="props.isOvernight"
             data-testid="agenda-overnight-badge"
-            class="inline-flex items-center gap-1 text-amber-300/90"
+            class="inline-flex items-center gap-1 text-status-warning"
           >
             <Moon class="h-3 w-3" />
             Overnight<template v-if="props.segmentPosition === 'morning'"> · AM</template
@@ -261,7 +261,7 @@ function handleGrow(): void {
             v-if="props.block.status !== 'planned'"
             data-testid="agenda-row-status"
             class="capitalize"
-            :class="props.block.status === 'done' ? 'text-emerald-400' : 'text-amber-300'"
+            :class="props.block.status === 'done' ? 'text-status-success' : 'text-status-warning'"
           >
             · {{ props.block.status }}
           </span>
@@ -352,7 +352,7 @@ function handleGrow(): void {
           type="button"
           size="icon"
           variant="ghost"
-          class="hidden sm:inline-flex h-7 w-7 text-muted-foreground hover:text-rose-300"
+          class="hidden sm:inline-flex h-7 w-7 text-muted-foreground hover:text-status-danger"
           :aria-label="`Delete ${props.block.label}`"
           title="Delete"
           data-testid="agenda-delete-btn"

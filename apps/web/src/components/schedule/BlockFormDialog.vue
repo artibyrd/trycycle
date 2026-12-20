@@ -380,7 +380,7 @@ async function handleSubmit(): Promise<void> {
         data-testid="block-overlap-warning"
         class="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
       >
-        <AlertTriangle class="h-4 w-4 shrink-0 mt-0.5 text-amber-400" />
+        <AlertTriangle class="h-4 w-4 shrink-0 mt-0.5 text-status-warning" />
         <div>
           <p class="font-medium">Schedule overlap detected</p>
           <p class="text-amber-200/80">
