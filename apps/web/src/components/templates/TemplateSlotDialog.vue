@@ -10,8 +10,9 @@ import {
   type StatVector,
   type Strictness,
   type TemplateSlot,
+  type TimeInterval,
 } from '@trycycle/shared';
-import { AlertTriangle, ArrowLeftRight, Link2, Lock, Unlink } from 'lucide-vue-next';
+import { AlertTriangle, ArrowLeftRight, Link2, Lock, Trash2, Unlink } from 'lucide-vue-next';
 import StatProfileEditor from '@/components/shared/StatProfileEditor.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -26,12 +27,16 @@ const props = withDefaults(
     open: boolean;
     mode: 'create' | 'edit';
     initialSlot?: TemplateSlot | null;
+    initialRange?: TimeInterval | null;
     existingSlots: readonly TemplateSlot[];
     onSaveSlot?: (slot: TemplateSlot) => Promise<void>;
+    onDeleteSlot?: (slotId: string) => Promise<void>;
   }>(),
   {
     initialSlot: null,
+    initialRange: null,
     onSaveSlot: undefined,
+    onDeleteSlot: undefined,
   },
 );
 
@@ -100,16 +105,20 @@ const taskId = ref<string | null>(null);
 const projectId = ref<string | null>(null);
 const statProfile = ref<StatVector>(createStatVector());
 const saving = ref(false);
+const deleting = ref(false);
+const confirmDelete = ref(false);
 const submitError = ref<string | null>(null);
 
 watch(
-  () => [props.open, props.mode, props.initialSlot] as const,
+  () => [props.open, props.mode, props.initialSlot, props.initialRange] as const,
   ([isOpen]) => {
     if (!isOpen) {
       return;
     }
     submitError.value = null;
     saving.value = false;
+    deleting.value = false;
+    confirmDelete.value = false;
     const slot = props.initialSlot;
     if (props.mode === 'edit' && slot) {
       slotId.value = slot.id;
@@ -126,8 +135,8 @@ watch(
       label.value = '';
       role.value = 'routine';
       strictness.value = 'fixed';
-      startMinute.value = 540;
-      endMinute.value = 600;
+      startMinute.value = props.initialRange?.startMinute ?? 540;
+      endMinute.value = props.initialRange?.endMinute ?? 600;
       taskId.value = null;
       projectId.value = null;
       statProfile.value = createStatVector();
@@ -229,6 +238,26 @@ function handleTaskSelectChange(event: Event): void {
 function clearLinkedTask(): void {
   taskId.value = null;
   projectId.value = null;
+}
+
+async function handleDelete(): Promise<void> {
+  if (!props.onDeleteSlot || !props.initialSlot) {
+    return;
+  }
+  if (!confirmDelete.value) {
+    confirmDelete.value = true;
+    return;
+  }
+  deleting.value = true;
+  submitError.value = null;
+  try {
+    await props.onDeleteSlot(props.initialSlot.id);
+    emit('update:open', false);
+  } catch (err) {
+    submitError.value = err instanceof Error ? err.message : 'Failed to delete slot.';
+  } finally {
+    deleting.value = false;
+  }
 }
 
 async function handleSubmit(): Promise<void> {
@@ -477,12 +506,26 @@ async function handleSubmit(): Promise<void> {
     </form>
 
     <template #footer>
+      <Button
+        v-if="props.mode === 'edit' && props.initialSlot && props.onDeleteSlot"
+        type="button"
+        size="sm"
+        :variant="confirmDelete ? 'destructive' : 'ghost'"
+        class="mr-auto"
+        :class="confirmDelete ? '' : 'text-rose-300 hover:bg-destructive/15 hover:text-rose-200'"
+        :disabled="saving || deleting"
+        data-testid="dialog-delete-slot-btn"
+        @click="handleDelete"
+      >
+        <Trash2 class="h-3.5 w-3.5" />
+        {{ deleting ? 'Deleting...' : confirmDelete ? 'Confirm Delete' : 'Delete' }}
+      </Button>
       <Button type="button" variant="outline" @click="emit('update:open', false)"> Cancel </Button>
       <Button
         type="submit"
         form="template-slot-form"
         data-testid="save-slot-btn"
-        :disabled="!canSave"
+        :disabled="!canSave || deleting"
       >
         {{ saving ? 'Saving...' : props.mode === 'edit' ? 'Save Slot' : 'Add Slot' }}
       </Button>

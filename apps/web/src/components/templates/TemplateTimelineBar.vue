@@ -6,8 +6,8 @@ import {
   splitOvernightSpan,
   type ColorSwatch,
   type TemplateSlot,
-  type TimeInterval,
 } from '@trycycle/shared';
+import { summarizeTemplateMinutes } from '@/components/templates/templateClockAdapter';
 import { useSettingsStore } from '@/stores/settings';
 import { formatClockMinute } from '@/utils/timeFormat';
 
@@ -57,31 +57,6 @@ function getSlotSwatch(slot: TemplateSlot): ColorSwatch {
   return palette.muscles[getPrimaryMuscle(slot.statProfile)];
 }
 
-function sumMergedMinutes(intervals: readonly TimeInterval[]): number {
-  if (intervals.length === 0) {
-    return 0;
-  }
-  const sorted = [...intervals].sort(
-    (a, b) => a.startMinute - b.startMinute || a.endMinute - b.endMinute,
-  );
-  let total = 0;
-  let curStart = sorted[0]!.startMinute;
-  let curEnd = sorted[0]!.endMinute;
-
-  for (let i = 1; i < sorted.length; i++) {
-    const seg = sorted[i]!;
-    if (seg.startMinute <= curEnd) {
-      curEnd = Math.max(curEnd, seg.endMinute);
-    } else {
-      total += curEnd - curStart;
-      curStart = seg.startMinute;
-      curEnd = seg.endMinute;
-    }
-  }
-  total += curEnd - curStart;
-  return total;
-}
-
 const segments = computed<RenderedSegment[]>(() => {
   const result: RenderedSegment[] = [];
   for (const slot of props.slots) {
@@ -113,32 +88,7 @@ const segments = computed<RenderedSegment[]>(() => {
   return result;
 });
 
-const totals = computed(() => {
-  const fixedIntervals: TimeInterval[] = [];
-  const flexibleIntervals: TimeInterval[] = [];
-  const allIntervals: TimeInterval[] = [];
-
-  for (const seg of segments.value) {
-    const interval = { startMinute: seg.startMinute, endMinute: seg.endMinute };
-    allIntervals.push(interval);
-    if (seg.slot.strictness === 'fixed') {
-      fixedIntervals.push(interval);
-    } else {
-      flexibleIntervals.push(interval);
-    }
-  }
-
-  const fixedMinutes = sumMergedMinutes(fixedIntervals);
-  const flexibleMinutes = sumMergedMinutes(flexibleIntervals);
-  const occupiedMinutes = sumMergedMinutes(allIntervals);
-  const openMinutes = Math.max(0, MINUTES_PER_DAY - occupiedMinutes);
-
-  return {
-    fixedMinutes,
-    flexibleMinutes,
-    openMinutes,
-  };
-});
+const totals = computed(() => summarizeTemplateMinutes(props.slots));
 
 const HOUR_MARKS = [0, 6, 12, 18, 24] as const;
 </script>

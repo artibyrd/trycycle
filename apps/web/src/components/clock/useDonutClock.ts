@@ -55,6 +55,10 @@ export interface UseDonutClockOptions {
   showTimeIndicator: Ref<boolean>;
   selectedBlockId: Ref<string | null>;
   highlightedMuscle?: Ref<MuscleGroup | null>;
+  ringLabel?: Ref<string>;
+  gapActionHint?: string;
+  includeStatusInAria?: boolean;
+  clockAriaLabel?: string;
   onSelectBlock: (block: TimeBlock) => void;
   onSelectGap: (gap: TimeInterval) => void;
   onCommitMoveOrResize: (blockId: string, startMinute: number, endMinute: number) => void;
@@ -317,6 +321,7 @@ export function useDonutClock(options: UseDonutClockOptions) {
     drawRingTrack(ringGroup, midR, layout.innerRingWidth);
 
     const gapArcGen = makeArcGen(innerR + 2, outerR - 2, 0.01, 3);
+    const gapHint = options.gapActionHint ?? 'Activate to view task suggestions.';
     for (const gap of findOpenGaps(options.blocks.value, 15)) {
       const geom = solarBlockArc(gap.startMinute, gap.endMinute);
       if (geom.durationMinutes <= 0) continue;
@@ -334,7 +339,7 @@ export function useDonutClock(options: UseDonutClockOptions) {
         'data-gap-end': gap.endMinute,
         tabindex: 0,
         role: 'button',
-        'aria-label': `Open window ${formatClockMinute(gap.startMinute, use24h)} to ${formatClockMinute(gap.endMinute, use24h)}, ${dur} minutes. Activate to view task suggestions.`,
+        'aria-label': `Open window ${formatClockMinute(gap.startMinute, use24h)} to ${formatClockMinute(gap.endMinute, use24h)}, ${dur} minutes. ${gapHint}`,
       })
         .style('cursor', 'pointer')
         .on('mouseenter focus', function () {
@@ -377,6 +382,17 @@ export function useDonutClock(options: UseDonutClockOptions) {
       const isDimmed = muscleFilter !== null && block.statProfile[muscleFilter] === 0 && !isActive;
       const baseFillOpacity = isActive ? Math.min(1, style.opacity + 0.1) : style.opacity;
 
+      const includeStatus = options.includeStatusInAria ?? true;
+      const ariaParts = [
+        block.label,
+        `${formatClockMinute(effStart, use24h)} to ${formatClockMinute(effEnd, use24h)}`,
+        style.roleLabel,
+        block.strictness,
+      ];
+      if (includeStatus) {
+        ariaParts.push(block.status);
+      }
+
       applySvgAttrs(ringGroup.append('path'), {
         d: blockArcGen(geom) ?? '',
         fill: style.hatched ? `url(#${idPrefix}-blocked-hatch)` : style.fill,
@@ -395,12 +411,12 @@ export function useDonutClock(options: UseDonutClockOptions) {
         'data-muscle-dimmed': String(isDimmed),
         tabindex: 0,
         role: 'button',
-        'aria-label': `${block.label}, ${formatClockMinute(effStart, use24h)} to ${formatClockMinute(effEnd, use24h)}, ${style.roleLabel}, ${block.strictness}, ${block.status}`,
+        'aria-label': ariaParts.join(', '),
       })
         .style('cursor', isDragging ? 'grabbing' : 'grab')
         .on('mouseenter focus', () => {
           hoveredBlockId = block.id;
-          setBlockHover(block, 'Selected Day', false);
+          setBlockHover(block, options.ringLabel?.value ?? 'Selected Day', false);
           if (!activeDrag) renderHandlesOverlay(ringGroup, midR, target);
         })
         .on('mouseleave blur', () => {
@@ -439,7 +455,7 @@ export function useDonutClock(options: UseDonutClockOptions) {
       width: '100%',
       height: '100%',
       role: 'group',
-      'aria-label': 'Interactive 24-hour concentric donut clock',
+      'aria-label': options.clockAriaLabel ?? 'Interactive 24-hour concentric donut clock',
       'data-testid': 'donut-clock-svg',
     });
     currentSvgElement = svg.node();
