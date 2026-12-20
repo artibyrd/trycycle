@@ -175,6 +175,22 @@
   }
 }
 
+/* Suppress rectangular SVG bounding-box focus outlines on donut slices;
+   highlight keyboard focus along the curved arc path itself. */
+.donut-block-arc:focus,
+.donut-gap-wedge:focus {
+  outline: none;
+}
+
+.donut-block-arc:focus-visible,
+.donut-gap-wedge:focus-visible {
+  outline: none;
+  stroke: var(--primary);
+  stroke-width: 2.5px;
+  stroke-opacity: 1;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--primary) 55%, transparent));
+}
+
 @media (forced-colors: active) {
   body {
     background-image: none;
