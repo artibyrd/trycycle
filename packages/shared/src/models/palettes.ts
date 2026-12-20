@@ -98,7 +98,7 @@ export const MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
     id: 'deuteranopia',
     label: 'Deuteranopia-Safe',
     description:
-      'Green-weak CVD palette pairing cobalt, orchid pink, vermilion orange, ice sky, and lemon.',
+      'Green-weak CVD palette pairing cobalt, orchid pink, vermilion, lemon gold, and ice sky.',
     muscles: {
       analytical: {
         fill: '#3B82F6',
@@ -106,29 +106,29 @@ export const MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
         text: '#DBEAFE',
         mutedBg: 'rgba(59, 130, 246, 0.18)',
       },
-      creative: {
+      executive: {
         fill: '#F472B6',
         stroke: '#F9A8D4',
         text: '#FCE7F3',
         mutedBg: 'rgba(244, 114, 182, 0.16)',
       },
-      executive: {
+      social: {
         fill: '#EA580C',
         stroke: '#FDBA74',
         text: '#FFEDD5',
         mutedBg: 'rgba(234, 88, 12, 0.20)',
+      },
+      creative: {
+        fill: '#FDE047',
+        stroke: '#FEF08A',
+        text: '#FEF9C3',
+        mutedBg: 'rgba(253, 224, 71, 0.16)',
       },
       physical: {
         fill: '#7DD3FC',
         stroke: '#BAE6FD',
         text: '#E0F2FE',
         mutedBg: 'rgba(125, 211, 252, 0.16)',
-      },
-      social: {
-        fill: '#FDE047',
-        stroke: '#FEF08A',
-        text: '#FEF9C3',
-        mutedBg: 'rgba(253, 224, 71, 0.16)',
       },
     },
     blocked: NEUTRAL_BLOCKED,
@@ -138,7 +138,7 @@ export const MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
     id: 'protanopia',
     label: 'Protanopia-Safe',
     description:
-      'Red-weak CVD palette separating cobalt, orchid pink, bright gold, vibrant teal, and pearl.',
+      'Red-weak CVD palette separating cobalt, orchid pink, pearl, bright gold, and vibrant teal.',
     muscles: {
       analytical: {
         fill: '#3B82F6',
@@ -146,13 +146,19 @@ export const MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
         text: '#DBEAFE',
         mutedBg: 'rgba(59, 130, 246, 0.18)',
       },
-      creative: {
+      executive: {
         fill: '#F472B6',
         stroke: '#F9A8D4',
         text: '#FCE7F3',
         mutedBg: 'rgba(244, 114, 182, 0.16)',
       },
-      executive: {
+      social: {
+        fill: '#F8FAFC',
+        stroke: '#FFFFFF',
+        text: '#FFFFFF',
+        mutedBg: 'rgba(248, 250, 252, 0.14)',
+      },
+      creative: {
         fill: '#FACC15',
         stroke: '#FEF08A',
         text: '#FEF9C3',
@@ -164,12 +170,6 @@ export const MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
         text: '#CCFBF1',
         mutedBg: 'rgba(20, 184, 166, 0.18)',
       },
-      social: {
-        fill: '#F8FAFC',
-        stroke: '#FFFFFF',
-        text: '#FFFFFF',
-        mutedBg: 'rgba(248, 250, 252, 0.14)',
-      },
     },
     blocked: NEUTRAL_BLOCKED,
     rest: NEUTRAL_REST,
@@ -178,7 +178,7 @@ export const MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
     id: 'tritanopia',
     label: 'Tritanopia-Safe',
     description:
-      'Blue-yellow CVD palette separating deep teal, crimson, coral, ice cyan, and blush white.',
+      'Blue-yellow CVD palette separating deep teal, crimson, blush pearl, warm coral, and ice cyan.',
     muscles: {
       analytical: {
         fill: '#0D9488',
@@ -186,13 +186,19 @@ export const MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
         text: '#CCFBF1',
         mutedBg: 'rgba(13, 148, 136, 0.22)',
       },
-      creative: {
+      executive: {
         fill: '#EF4444',
         stroke: '#FCA5A5',
         text: '#FEE2E2',
         mutedBg: 'rgba(239, 68, 68, 0.18)',
       },
-      executive: {
+      social: {
+        fill: '#FFE4E6',
+        stroke: '#FFF1F2',
+        text: '#FFF1F2',
+        mutedBg: 'rgba(255, 228, 230, 0.14)',
+      },
+      creative: {
         fill: '#FB923C',
         stroke: '#FDBA74',
         text: '#FFEDD5',
@@ -203,12 +209,6 @@ export const MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
         stroke: '#A5F3FC',
         text: '#CFFAFE',
         mutedBg: 'rgba(103, 232, 249, 0.16)',
-      },
-      social: {
-        fill: '#FFE4E6',
-        stroke: '#FFF1F2',
-        text: '#FFF1F2',
-        mutedBg: 'rgba(255, 228, 230, 0.14)',
       },
     },
     blocked: NEUTRAL_BLOCKED,
@@ -280,7 +280,7 @@ export const LIGHT_MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
     id: 'deuteranopia',
     label: 'Deuteranopia-Safe',
     description:
-      'Green-weak CVD palette pairing cobalt, berry magenta, ochre gold, cerulean, and carbon ink.',
+      'Green-weak CVD palette pairing cobalt, berry magenta, carbon ink, ochre gold, and cerulean.',
     muscles: {
       analytical: {
         fill: '#1D4ED8',
@@ -288,13 +288,19 @@ export const LIGHT_MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
         text: '#172554',
         mutedBg: 'rgba(29, 78, 216, 0.12)',
       },
-      creative: {
+      executive: {
         fill: '#BE185D',
         stroke: '#9D174D',
         text: '#500724',
         mutedBg: 'rgba(190, 24, 93, 0.12)',
       },
-      executive: {
+      social: {
+        fill: '#18181B',
+        stroke: '#18181B',
+        text: '#09090B',
+        mutedBg: 'rgba(24, 24, 27, 0.10)',
+      },
+      creative: {
         fill: '#A16207',
         stroke: '#854D0E',
         text: '#422006',
@@ -306,12 +312,6 @@ export const LIGHT_MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
         text: '#082F49',
         mutedBg: 'rgba(3, 105, 161, 0.12)',
       },
-      social: {
-        fill: '#18181B',
-        stroke: '#18181B',
-        text: '#09090B',
-        mutedBg: 'rgba(24, 24, 27, 0.10)',
-      },
     },
     blocked: LIGHT_BLOCKED,
     rest: LIGHT_REST,
@@ -320,7 +320,7 @@ export const LIGHT_MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
     id: 'protanopia',
     label: 'Protanopia-Safe',
     description:
-      'Red-weak CVD palette separating cobalt, cerulean, warm ochre, deep teal, and carbon ink.',
+      'Red-weak CVD palette separating cobalt, cerulean, carbon ink, warm ochre, and deep teal.',
     muscles: {
       analytical: {
         fill: '#1D4ED8',
@@ -328,13 +328,19 @@ export const LIGHT_MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
         text: '#172554',
         mutedBg: 'rgba(29, 78, 216, 0.12)',
       },
-      creative: {
+      executive: {
         fill: '#0369A1',
         stroke: '#075985',
         text: '#082F49',
         mutedBg: 'rgba(3, 105, 161, 0.12)',
       },
-      executive: {
+      social: {
+        fill: '#18181B',
+        stroke: '#18181B',
+        text: '#09090B',
+        mutedBg: 'rgba(24, 24, 27, 0.10)',
+      },
+      creative: {
         fill: '#A16207',
         stroke: '#854D0E',
         text: '#422006',
@@ -346,12 +352,6 @@ export const LIGHT_MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
         text: '#042F2E',
         mutedBg: 'rgba(15, 118, 110, 0.12)',
       },
-      social: {
-        fill: '#18181B',
-        stroke: '#18181B',
-        text: '#09090B',
-        mutedBg: 'rgba(24, 24, 27, 0.10)',
-      },
     },
     blocked: LIGHT_BLOCKED,
     rest: LIGHT_REST,
@@ -360,7 +360,7 @@ export const LIGHT_MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
     id: 'tritanopia',
     label: 'Tritanopia-Safe',
     description:
-      'Blue-yellow CVD palette separating cerulean, crimson, deep rosewood, warm stone, and carbon ink.',
+      'Blue-yellow CVD palette separating cerulean, deep rosewood, carbon ink, crimson, and warm stone.',
     muscles: {
       analytical: {
         fill: '#0369A1',
@@ -368,29 +368,29 @@ export const LIGHT_MUSCLE_PALETTES: Record<PaletteId, MusclePalette> = {
         text: '#082F49',
         mutedBg: 'rgba(3, 105, 161, 0.12)',
       },
-      creative: {
-        fill: '#DC2626',
-        stroke: '#991B1B',
-        text: '#450A0A',
-        mutedBg: 'rgba(220, 38, 38, 0.12)',
-      },
       executive: {
         fill: '#881337',
         stroke: '#881337',
         text: '#4C0519',
         mutedBg: 'rgba(136, 19, 55, 0.12)',
       },
-      physical: {
-        fill: '#78716C',
-        stroke: '#44403C',
-        text: '#1C1917',
-        mutedBg: 'rgba(120, 113, 108, 0.14)',
-      },
       social: {
         fill: '#18181B',
         stroke: '#18181B',
         text: '#09090B',
         mutedBg: 'rgba(24, 24, 27, 0.10)',
+      },
+      creative: {
+        fill: '#DC2626',
+        stroke: '#991B1B',
+        text: '#450A0A',
+        mutedBg: 'rgba(220, 38, 38, 0.12)',
+      },
+      physical: {
+        fill: '#78716C',
+        stroke: '#44403C',
+        text: '#1C1917',
+        mutedBg: 'rgba(120, 113, 108, 0.14)',
       },
     },
     blocked: LIGHT_BLOCKED,

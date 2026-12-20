@@ -150,12 +150,20 @@ describe('LIGHT_MUSCLE_PALETTES light-cockpit readability & CVD separation', () 
     expect(getPalette('deuteranopia', 'light')).toEqual(LIGHT_MUSCLE_PALETTES.deuteranopia);
   });
 
-  it('uses canonical Analytical -> Executive -> Social -> Creative -> Physical spectrum order with Palette A standard colors', () => {
+  it('uses canonical Analytical -> Executive -> Social -> Creative -> Physical spectrum order with Palette A aligned standard and CVD mappings', () => {
     expect(MUSCLE_GROUPS).toEqual(['analytical', 'executive', 'social', 'creative', 'physical']);
     expect(MUSCLE_PALETTES.default.muscles.executive.fill).toBe('#C084FC');
     expect(MUSCLE_PALETTES.default.muscles.creative.fill).toBe('#FBBF24');
     expect(LIGHT_MUSCLE_PALETTES.default.muscles.executive.fill).toBe('#7C3AED');
     expect(LIGHT_MUSCLE_PALETTES.default.muscles.creative.fill).toBe('#A16207');
+
+    // CVD palettes align their gold/warm-spark swatch to creative and orchid/rosewood to executive
+    expect(MUSCLE_PALETTES.deuteranopia.muscles.creative.fill).toBe('#FDE047');
+    expect(MUSCLE_PALETTES.protanopia.muscles.creative.fill).toBe('#FACC15');
+    expect(MUSCLE_PALETTES.tritanopia.muscles.creative.fill).toBe('#FB923C');
+    expect(LIGHT_MUSCLE_PALETTES.deuteranopia.muscles.creative.fill).toBe('#A16207');
+    expect(LIGHT_MUSCLE_PALETTES.protanopia.muscles.creative.fill).toBe('#A16207');
+    expect(LIGHT_MUSCLE_PALETTES.tritanopia.muscles.creative.fill).toBe('#DC2626');
   });
 
   it('provides clean full and compact labels for every muscle without awkward truncation', () => {
