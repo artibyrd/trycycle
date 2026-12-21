@@ -16,3 +16,4 @@ Create `docs/adr/NNNN-short-kebab-title.md` only when a decision is:
 
 - [ADR-0001: Better Auth Native D1 Binding over Arctic or Drizzle ORM](./0001-better-auth-native-d1.md)
 - [ADR-0002: Composite `(user_id, id)` Primary Keys and Server-Assigned `synced_at` Cursor](./0002-composite-pk-and-server-sync-cursor.md)
+- [ADR-0003: Canonical 5-Muscle Spectrum Order and CIEDE2000 + Customizable Color System](./0003-canonical-muscle-spectrum-and-color-system.md)
