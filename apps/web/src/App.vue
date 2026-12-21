@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue';
 import { RouterView } from 'vue-router';
+import { activeEditionRef } from '@/edition';
 import CockpitLayout from '@/layouts/CockpitLayout.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useProjectsStore } from '@/stores/projects';
@@ -9,6 +10,7 @@ import { useSettingsStore } from '@/stores/settings';
 import { useSyncStore } from '@/stores/sync';
 import { useTemplatesStore } from '@/stores/templates';
 
+const activeEdition = activeEditionRef;
 const authStore = useAuthStore();
 const syncStore = useSyncStore();
 const projectsStore = useProjectsStore();
@@ -34,6 +36,10 @@ onMounted(async () => {
     scheduleStore.hydrate(),
     syncStore.init(),
   ]);
+  const mountOutcome = await activeEdition.value.onAppMount?.();
+  if (mountOutcome?.skipAutoSync) {
+    return;
+  }
   const authStatus = await authStore.refreshSession();
   if (authStatus === 'authenticated') {
     await syncStore.syncNow();
@@ -42,7 +48,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <CockpitLayout>
+  <component :is="activeEdition.appShell ?? CockpitLayout">
     <RouterView />
-  </CockpitLayout>
+  </component>
 </template>

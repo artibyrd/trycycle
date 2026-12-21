@@ -1,3 +1,4 @@
+import './edition/register';
 import '@fontsource-variable/space-grotesk';
 import '@fontsource-variable/inter';
 import '@fontsource/ibm-plex-mono/400.css';

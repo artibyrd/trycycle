@@ -2,6 +2,7 @@ import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
 import type { TrycycleBackupV1 } from '@trycycle/shared';
 import { db, getDirtyKeys, getLastSyncedAt, type TrycycleWebDB } from '@/db/dexie';
+import { getActiveEdition } from '@/edition';
 import {
   exportLocalBackup,
   restoreLocalBackup,
@@ -30,7 +31,10 @@ export const useSyncStore = defineStore('sync', () => {
   const initialized = ref(false);
 
   let activeDb: TrycycleWebDB = db;
-  let client = new SyncClient(activeDb, new HttpSyncTransport('/api/sync'));
+  let client = new SyncClient(
+    activeDb,
+    getActiveEdition().createSyncTransport?.(activeDb) ?? new HttpSyncTransport('/api/sync'),
+  );
   let backgroundTimer: ReturnType<typeof setTimeout> | null = null;
   let listenersAttached = false;
   const dataChangedListeners = new Set<() => Promise<void> | void>();

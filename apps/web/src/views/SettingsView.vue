@@ -27,10 +27,12 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import type { CityEntry } from '@/data/cityData';
+import { activeEditionRef } from '@/edition';
 import { useSettingsStore } from '@/stores/settings';
 import { getSunTimes } from '@/utils/sunTimes';
 import { formatFractionalHour } from '@/utils/timeFormat';
 
+const activeEdition = activeEditionRef;
 const settingsStore = useSettingsStore();
 
 const idPrefix = useId();
@@ -632,5 +634,8 @@ async function selectThemeMode(mode: ThemeMode): Promise<void> {
 
     <!-- Card 4: Session, Delta Sync & Portable Backups -->
     <SessionSyncBackupCard />
+
+    <!-- Optional downstream edition settings panel -->
+    <component :is="activeEdition.settingsPanel" v-if="activeEdition.settingsPanel" />
   </div>
 </template>
