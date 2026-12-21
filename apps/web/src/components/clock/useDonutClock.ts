@@ -23,6 +23,7 @@ import {
   drawCurrentTimeHand,
   drawHourTicks,
   drawOuterTelemetryBezel,
+  drawRecessedTrackWell,
   drawRingTrack,
   formatClockMinute,
   makeArcGen,
@@ -259,7 +260,7 @@ export function useDonutClock(options: UseDonutClockOptions) {
         ringGroup,
         (innerR + outerR) / 2,
         layout.outerRingWidth,
-        isLight ? '#E7E1D9' : '#12151D',
+        isLight ? '#E6DFD7' : '#0D1018',
       );
 
       const arcGen = makeArcGen(innerR, outerR, 0.008, 2.5);
@@ -323,14 +324,15 @@ export function useDonutClock(options: UseDonutClockOptions) {
       class: 'interactive-ring',
       'data-testid': 'donut-interactive-ring',
     });
-    const isLight = (options.theme?.value ?? 'dark') === 'light';
-    const gapIdleFill = isLight ? '#F8F5F1' : '#1B1F2A';
-    const gapHoverFill = isLight ? '#FBE9DF' : '#2D1E19';
-    const gapStroke = isLight ? '#C9C1B8' : '#323848';
+    const activeTheme = options.theme?.value ?? 'dark';
+    const isLight = activeTheme === 'light';
+    const gapIdleFill = isLight ? '#EFEAE4' : '#131823';
+    const gapHoverFill = isLight ? '#FBE9DF' : '#261C1A';
+    const gapStroke = isLight ? '#C9C0B6' : '#3A4357';
 
-    drawRingTrack(ringGroup, midR, layout.innerRingWidth, isLight ? '#ECE6DF' : '#141820');
+    drawRecessedTrackWell(ringGroup, innerR, outerR, idPrefix, activeTheme);
 
-    const gapArcGen = makeArcGen(innerR + 2, outerR - 2, 0.01, 3);
+    const gapArcGen = makeArcGen(innerR + 3, outerR - 3, 0.01, 3);
     const gapHint = options.gapActionHint ?? 'Activate to view task suggestions.';
     for (const gap of findOpenGaps(options.blocks.value, 15)) {
       const geom = solarBlockArc(gap.startMinute, gap.endMinute);
@@ -367,7 +369,11 @@ export function useDonutClock(options: UseDonutClockOptions) {
         );
     }
 
-    const blockArcGen = makeArcGen(innerR, outerR, 0.01, 4);
+    const blockArcGen = makeArcGen(innerR + 1, outerR - 1, 0.01, 4);
+    const blocksGroup = applySvgAttrs(ringGroup.append('g'), {
+      class: 'donut-blocks-layer',
+      filter: `url(#${idPrefix}-block-soft)`,
+    });
     let handleTarget: HandleTarget | null = null;
 
     for (const block of options.blocks.value) {
@@ -403,7 +409,7 @@ export function useDonutClock(options: UseDonutClockOptions) {
         ariaParts.push(block.status);
       }
 
-      applySvgAttrs(ringGroup.append('path'), {
+      applySvgAttrs(blocksGroup.append('path'), {
         d: blockArcGen(geom) ?? '',
         fill: style.hatched ? `url(#${idPrefix}-blocked-hatch)` : style.fill,
         'fill-opacity': isDimmed ? 0.18 : baseFillOpacity,

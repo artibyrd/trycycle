@@ -100,6 +100,74 @@ export function drawRingTrack(
 }
 
 /**
+ * Renders the D1-A Machined Titanium Rim recessed track well:
+ * opaque sunken cavity, directional top-left inner shading, outer specular rim catch-light,
+ * and chamfered inner lip so open gaps sit recessed while scheduled blocks rise crisply.
+ */
+export function drawRecessedTrackWell(
+  group: SvgGroupSelection,
+  innerR: number,
+  outerR: number,
+  idPrefix: string,
+  theme: ThemeSurface = 'dark',
+): void {
+  const isLight = theme === 'light';
+  const midR = (innerR + outerR) / 2;
+  const trackW = Math.max(1, outerR - innerR);
+  const wellGroup = applySvgAttrs(group.append('g'), {
+    class: 'clock-recessed-well',
+    'data-testid': 'clock-recessed-well',
+    'pointer-events': 'none',
+  });
+
+  // Outer machined rim halo
+  applySvgAttrs(wellGroup.append('circle'), {
+    r: outerR + 1.8,
+    fill: 'none',
+    stroke: isLight ? 'rgba(255, 255, 255, 0.6)' : 'rgba(203, 213, 225, 0.24)',
+    'stroke-width': 1.4,
+  });
+
+  // Opaque sunken track floor
+  applySvgAttrs(wellGroup.append('circle'), {
+    r: midR,
+    fill: 'none',
+    stroke: isLight ? '#E3DCD4' : '#080A10',
+    'stroke-width': trackW,
+  });
+
+  // Directional top-left -> bottom-right cavity shading
+  applySvgAttrs(wellGroup.append('circle'), {
+    r: midR,
+    fill: 'none',
+    stroke: `url(#${idPrefix}-well-shade)`,
+    'stroke-width': trackW,
+  });
+
+  // Subtle recessed inner-wall cast shadow along outer perimeter
+  applySvgAttrs(wellGroup.append('circle'), {
+    r: Math.max(1, outerR - 3),
+    fill: 'none',
+    stroke: isLight ? 'rgba(35, 24, 18, 0.08)' : 'rgba(0, 0, 0, 0.72)',
+    'stroke-width': 6,
+  });
+
+  // Outer & inner machined bevel catch-lights
+  applySvgAttrs(wellGroup.append('circle'), {
+    r: Math.max(1, outerR - 0.6),
+    fill: 'none',
+    stroke: `url(#${idPrefix}-outer-lip)`,
+    'stroke-width': 2.1,
+  });
+  applySvgAttrs(wellGroup.append('circle'), {
+    r: innerR + 0.6,
+    fill: 'none',
+    stroke: `url(#${idPrefix}-inner-lip)`,
+    'stroke-width': 1.8,
+  });
+}
+
+/**
  * Converts a clockwise-from-12-o'clock radian angle into SVG (x, y) coordinates.
  * 0 rad = 00:00 (top), PI/2 = 06:00 (right), PI = 12:00 (bottom), 3*PI/2 = 18:00 (left).
  */
@@ -256,6 +324,85 @@ export function appendClockDefs(
     'stroke-width': 2,
     'stroke-opacity': 0.45,
   });
+
+  // D1-A Machined Titanium Rim sunken depth gradients & soft raised-block drop shadow
+  const wellShade = applySvgAttrs(defs.append('linearGradient'), {
+    id: `${idPrefix}-well-shade`,
+    x1: '15%',
+    y1: '10%',
+    x2: '85%',
+    y2: '90%',
+  });
+  appendGradientStops(wellShade as unknown as SvgElementSelection, [
+    ['0%', isLight ? 'rgba(35, 24, 18, 0.12)' : 'rgba(0, 0, 0, 0.62)'],
+    ['50%', 'rgba(0, 0, 0, 0)'],
+    ['100%', isLight ? 'rgba(255, 255, 255, 0.28)' : 'rgba(180, 196, 230, 0.07)'],
+  ]);
+
+  const outerLip = applySvgAttrs(defs.append('linearGradient'), {
+    id: `${idPrefix}-outer-lip`,
+    x1: '15%',
+    y1: '10%',
+    x2: '85%',
+    y2: '90%',
+  });
+  appendGradientStops(outerLip as unknown as SvgElementSelection, [
+    ['0%', isLight ? 'rgba(38, 28, 22, 0.28)' : 'rgba(0, 0, 0, 0.92)'],
+    ['52%', isLight ? 'rgba(38, 28, 22, 0.08)' : 'rgba(0, 0, 0, 0.3)'],
+    ['100%', isLight ? 'rgba(255, 255, 255, 0.78)' : 'rgba(226, 232, 240, 0.42)'],
+  ]);
+
+  const innerLip = applySvgAttrs(defs.append('linearGradient'), {
+    id: `${idPrefix}-inner-lip`,
+    x1: '15%',
+    y1: '10%',
+    x2: '85%',
+    y2: '90%',
+  });
+  appendGradientStops(innerLip as unknown as SvgElementSelection, [
+    ['0%', isLight ? 'rgba(255, 255, 255, 0.72)' : 'rgba(226, 232, 240, 0.36)'],
+    ['50%', 'rgba(255, 255, 255, 0.04)'],
+    ['100%', isLight ? 'rgba(38, 28, 22, 0.22)' : 'rgba(0, 0, 0, 0.85)'],
+  ]);
+
+  const dialChamfer = applySvgAttrs(defs.append('linearGradient'), {
+    id: `${idPrefix}-dial-chamfer`,
+    x1: '15%',
+    y1: '10%',
+    x2: '85%',
+    y2: '90%',
+  });
+  appendGradientStops(dialChamfer as unknown as SvgElementSelection, [
+    ['0%', isLight ? 'rgba(35, 25, 20, 0.24)' : 'rgba(0, 0, 0, 0.88)'],
+    ['100%', isLight ? 'rgba(255, 255, 255, 0.8)' : 'rgba(226, 232, 240, 0.28)'],
+  ]);
+
+  const dialRecess = applySvgAttrs(defs.append('radialGradient'), {
+    id: `${idPrefix}-dial-recess`,
+    cx: '50%',
+    cy: '50%',
+    r: '50%',
+  });
+  appendGradientStops(dialRecess as unknown as SvgElementSelection, [
+    ['66%', 'rgba(0, 0, 0, 0)'],
+    ['90%', 'rgba(6, 8, 14, 0.28)'],
+    ['100%', 'rgba(4, 6, 12, 0.56)'],
+  ]);
+
+  const blockShadow = applySvgAttrs(defs.append('filter'), {
+    id: `${idPrefix}-block-soft`,
+    x: '-18%',
+    y: '-18%',
+    width: '136%',
+    height: '136%',
+  });
+  applySvgAttrs(blockShadow.append('feDropShadow'), {
+    dx: 0,
+    dy: 2,
+    stdDeviation: 2.4,
+    'flood-color': '#000000',
+    'flood-opacity': isLight ? 0.18 : 0.65,
+  });
 }
 
 /**
@@ -270,9 +417,19 @@ export function drawClockFace(g: SvgGroupSelection, options: ClockFaceOptions): 
   const dayEndAngle = sunsetAngle >= sunriseAngle ? sunsetAngle : sunsetAngle + Math.PI * 2;
   const nightEndAngle = sunriseAngle >= sunsetAngle ? sunriseAngle : sunriseAngle + Math.PI * 2;
 
+  const isLight = (options.theme ?? 'dark') === 'light';
+
   const faceGroup = applySvgAttrs(g.append('g'), {
     class: 'clock-face',
     'data-testid': 'clock-face',
+  });
+
+  // Recessed chamfer lip housing around the central solar watch face
+  applySvgAttrs(faceGroup.append('circle'), {
+    r: radius + 5,
+    fill: isLight ? '#DDD5CC' : '#1A202D',
+    stroke: `url(#${idPrefix}-dial-chamfer)`,
+    'stroke-width': 1.8,
   });
 
   const makeWedge = (start: number, end: number) =>
@@ -416,17 +573,21 @@ export function drawClockFace(g: SvgGroupSelection, options: ClockFaceOptions): 
     });
   }
 
-  // Depth overlay, perimeter rim, and even-hour labels
+  // Depth overlay, recessed inner vignette, perimeter rim, and even-hour labels
   applySvgAttrs(faceGroup.append('circle'), {
     r: radius,
     fill: `url(#${idPrefix}-center-depth)`,
     'pointer-events': 'none',
   });
-  const isLight = (options.theme ?? 'dark') === 'light';
+  applySvgAttrs(faceGroup.append('circle'), {
+    r: radius,
+    fill: `url(#${idPrefix}-dial-recess)`,
+    'pointer-events': 'none',
+  });
   applySvgAttrs(faceGroup.append('circle'), {
     r: radius,
     fill: 'none',
-    stroke: isLight ? 'rgba(15, 17, 21, 0.22)' : 'rgba(255, 255, 255, 0.2)',
+    stroke: isLight ? 'rgba(15, 17, 21, 0.22)' : 'rgba(255, 255, 255, 0.24)',
     'stroke-width': 1.5,
   });
 
@@ -474,11 +635,11 @@ export function drawOuterTelemetryBezel(
   });
 
   applySvgAttrs(bezelGroup.append('circle'), {
-    r: outerExtent + 7,
+    r: outerExtent + 8,
     fill: 'none',
     stroke: accent,
-    'stroke-opacity': isLight ? 0.28 : 0.24,
-    'stroke-width': 1.1,
+    'stroke-opacity': isLight ? 0.3 : 0.28,
+    'stroke-width': 1.15,
   });
 
   const callouts: ReadonlyArray<{
