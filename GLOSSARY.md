@@ -2,7 +2,7 @@
 
 Core domain vocabulary shared across planning, UI, sync, and fatigue math.
 
-- **Muscle Group**: One of the 5 fixed cognitive/physical energy dimensions modeled by Trycycle: `analytical`, `creative`, `executive`, `physical`, and `social`.
+- **Muscle Group**: One of the 5 fixed cognitive/physical energy dimensions modeled by Trycycle in canonical spectrum order: `analytical`, `executive`, `social`, `creative`, and `physical` (clustering structured day-job drain on the left and expressive/embodied recovery on the right).
 - **Stat Modifier Profile**: A 5-element per-hour rate vector (`-3` heavy drain to `+3` strong refresh, `0` neutral) attached to a Task, TemplateSlot, or TimeBlock describing how an activity affects each Muscle Group.
 - **Project (`project` vs. `recurring`)**: A body of work (`active`, `paused`, `backlog`, or `done`). A `project` represents a finite goal with completable tasks; a `recurring` project holds repeatable habits or chores whose tasks remain open across days.
 - **Stepping-Stone Task**: A concrete unit of work (`S`, `M`, or `L` T-shirt size) inside a Project, carrying a Stat Modifier Profile, optional `"where I left off"` breadcrumb, and prerequisite links forming an acyclic dependency graph (DAG).
