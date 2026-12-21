@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, inject, onMounted, onUnmounted, ref } from 'vue';
+import { routerKey } from 'vue-router';
 import {
   MUSCLE_GROUPS,
   MUSCLE_LABELS,
@@ -7,7 +8,8 @@ import {
   type MuscleGroup,
   type StatLevels,
 } from '@trycycle/shared';
-import { AlertTriangle } from 'lucide-vue-next';
+import { AlertTriangle, ArrowRight, HelpCircle } from 'lucide-vue-next';
+import { PopoverMenu } from '@/components/ui/popover';
 import { useDailyLoopStore } from '@/stores/dailyLoop';
 import { formatLocalIsoDate, useScheduleStore } from '@/stores/schedule';
 import { useSettingsStore } from '@/stores/settings';
@@ -31,11 +33,13 @@ const emit = defineEmits<{
 }>();
 
 const RED_ZONE_WARN_PCT = 30;
+const router = inject(routerKey, null);
 const scheduleStore = useScheduleStore();
 const dailyLoopStore = useDailyLoopStore();
 const settingsStore = useSettingsStore();
 
 const liveNowMs = ref(Date.now());
+const infoOpen = ref(false);
 let timer: ReturnType<typeof setInterval> | null = null;
 onMounted(() => {
   timer = setInterval(() => {
@@ -93,6 +97,13 @@ const cells = computed(() =>
 
 function toggleMuscle(muscle: MuscleGroup): void {
   emit('update:highlightedMuscle', props.highlightedMuscle === muscle ? null : muscle);
+}
+
+function openHelpGuide(): void {
+  infoOpen.value = false;
+  if (router) {
+    void router.push({ path: '/help', query: { step: '2' } });
+  }
 }
 </script>
 
@@ -217,7 +228,63 @@ function toggleMuscle(muscle: MuscleGroup): void {
         {{ showCurrent ? 'Bar = Now · Tick = Projected EOD' : 'Projected End-of-Day Reserves' }} ·
         Click muscle to filter
       </span>
-      <span>Red zone &lt; {{ RED_ZONE_WARN_PCT }}%</span>
+      <span class="inline-flex items-center gap-1.5">
+        <span>Red zone &lt; {{ RED_ZONE_WARN_PCT }}%</span>
+        <PopoverMenu
+          v-model:open="infoOpen"
+          side="top"
+          align="end"
+          :side-offset="8"
+          aria-label="5-muscle energy reserves guide"
+          test-id="energy-info-popover"
+          content-class="w-72"
+        >
+          <template #trigger>
+            <button
+              type="button"
+              title="How energy reserves work"
+              aria-label="How 5-muscle energy reserves work"
+              data-testid="energy-info-btn"
+              class="inline-flex h-4 w-4 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <HelpCircle class="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </template>
+          <div class="space-y-2.5 text-xs">
+            <p class="font-display text-xs font-bold text-foreground">
+              5 Cognitive Muscle Reserves
+            </p>
+            <ul class="space-y-1.5 text-[11px] text-muted-foreground">
+              <li>
+                <strong class="text-foreground">Filled bar:</strong> Current reserve right now.
+              </li>
+              <li>
+                <strong class="text-foreground">Vertical tick:</strong> Projected end-of-day reserve
+                after all planned blocks.
+              </li>
+              <li>
+                <strong class="text-status-danger">Red zone (&lt; 30%):</strong> Over-drained
+                muscles carry fatigue into tomorrow morning’s check-in.
+              </li>
+              <li>
+                <strong class="text-foreground">Click any muscle:</strong> Highlights matching
+                blocks on your clock.
+              </li>
+            </ul>
+            <div class="flex justify-end border-t border-border pt-2">
+              <button
+                type="button"
+                data-testid="energy-info-help-link"
+                class="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                @click="openHelpGuide"
+              >
+                <span>Full guide</span>
+                <ArrowRight class="h-3 w-3" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </PopoverMenu>
+      </span>
     </div>
   </section>
 </template>

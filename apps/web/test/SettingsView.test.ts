@@ -135,9 +135,29 @@ describe('SettingsView Reorganization & Backup/Restore Flow', () => {
     const wrapper = trackMount(mount(SettingsView, { attachTo: document.body }));
     await flushPromises();
 
+    expect(wrapper.find('[data-testid="settings-theme-card"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="settings-palette-card"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="settings-clock-solar-card"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="settings-sync-card"]').exists()).toBe(true);
+
+    // Verify card order: Appearance -> Clock & Solar Sky -> Color Vision Palette -> Sync & Backups
+    const orderedTestIds = wrapper
+      .findAll('[data-testid]')
+      .map((el) => el.attributes('data-testid'))
+      .filter((id) =>
+        [
+          'settings-theme-card',
+          'settings-clock-solar-card',
+          'settings-palette-card',
+          'settings-sync-card',
+        ].includes(id ?? ''),
+      );
+    expect(orderedTestIds).toEqual([
+      'settings-theme-card',
+      'settings-clock-solar-card',
+      'settings-palette-card',
+      'settings-sync-card',
+    ]);
 
     const countsText = wrapper.find('[data-testid="backup-local-counts"]').text();
     expect(countsText).toContain('1 project');
@@ -362,5 +382,76 @@ describe('SettingsView Reorganization & Backup/Restore Flow', () => {
       expect(saved.themeMode).toBe('solar');
     });
     expect(settingsStore.themeMode).toBe('solar');
+  });
+
+  it('switches built-in presets via dropdown, customizes muscle colors, saves & deletes custom presets, and resets cleanly', async () => {
+    const settingsStore = useSettingsStore();
+    await settingsStore.hydrate();
+
+    const wrapper = trackMount(mount(SettingsView, { attachTo: document.body }));
+    await flushPromises();
+
+    const presetSelect = wrapper.find('[data-testid="palette-preset-select"]');
+    expect(presetSelect.exists()).toBe(true);
+    expect((presetSelect.element as HTMLSelectElement).value).toBe('preset:default');
+    expect(wrapper.find('[data-testid="custom-palette-section"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="reset-custom-palette-btn"]').exists()).toBe(false);
+
+    // Pick a custom color -> enters unsaved custom state
+    const analyticalInput = wrapper.find('[data-testid="custom-color-analytical"]');
+    await analyticalInput.setValue('#ff551a');
+    await analyticalInput.trigger('input');
+
+    await vi.waitFor(async () => {
+      const saved = await getMetaValue<{ customPaletteColors?: Record<string, string> | null }>(
+        USER_PREFERENCES_KEY,
+        {},
+        database,
+      );
+      expect(saved.customPaletteColors?.analytical).toBe('#FF551A');
+    });
+
+    expect(settingsStore.isUnsavedCustomPalette).toBe(true);
+    expect(settingsStore.activePalette.muscles.analytical.fill).toBe('#FF551A');
+    expect((presetSelect.element as HTMLSelectElement).value).toBe('custom:unsaved');
+    expect(wrapper.find('[data-testid="open-save-preset-btn"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="reset-custom-palette-btn"]').exists()).toBe(true);
+
+    // Save current colors as a named custom preset
+    await wrapper.find('[data-testid="open-save-preset-btn"]').trigger('click');
+    await wrapper.find('[data-testid="custom-preset-name-input"]').setValue('Velodrome Custom');
+    await wrapper.find('[data-testid="save-custom-preset-form"]').trigger('submit');
+
+    await vi.waitFor(() => {
+      expect(settingsStore.savedCustomPalettes).toHaveLength(1);
+      expect(settingsStore.activeCustomPaletteId).toBe(settingsStore.savedCustomPalettes[0]?.id);
+    });
+    expect(settingsStore.isUnsavedCustomPalette).toBe(false);
+    expect(wrapper.find('[data-testid="delete-saved-preset-btn"]').exists()).toBe(true);
+
+    // Switch to built-in Tritanopia-Safe via dropdown -> clears custom override
+    await presetSelect.setValue('preset:tritanopia');
+    await presetSelect.trigger('change');
+    await vi.waitFor(() => {
+      expect(settingsStore.paletteId).toBe('tritanopia');
+      expect(settingsStore.hasCustomPaletteColors).toBe(false);
+    });
+
+    // Switch back to saved custom preset via dropdown -> restores saved hexes
+    const savedId = settingsStore.savedCustomPalettes[0]!.id;
+    await presetSelect.setValue(`saved:${savedId}`);
+    await presetSelect.trigger('change');
+    await vi.waitFor(() => {
+      expect(settingsStore.activeCustomPaletteId).toBe(savedId);
+      expect(settingsStore.activePalette.muscles.analytical.fill).toBe('#FF551A');
+    });
+
+    // Delete saved preset -> removes it and restores base preset
+    await wrapper.find('[data-testid="delete-saved-preset-btn"]').trigger('click');
+    await vi.waitFor(() => {
+      expect(settingsStore.savedCustomPalettes).toHaveLength(0);
+      expect(settingsStore.activeCustomPaletteId).toBeNull();
+      expect(settingsStore.hasCustomPaletteColors).toBe(false);
+    });
   });
 });

@@ -185,18 +185,21 @@ describe('ProjectsView', () => {
     await addTaskBtn!.trigger('click');
     await flushPromises();
 
+    // Fine-tune 5-muscle matrix and optional fields start collapsed on New Task
+    expect(body.find('[data-testid="task-stat-editor-panel"]').exists()).toBe(false);
+    expect(body.find('#task-left-off-input').exists()).toBe(false);
+
     await body.find('#task-title-input').setValue('Step 2: API');
+    await body.find('[data-testid="task-chip-leftoff"]').trigger('click');
     await body.find('#task-left-off-input').setValue('Check validation routes');
     const sizeLBtn = body
       .findAll('[aria-label="Task size"] button')
       .find((btn) => btn.text().includes('L'));
     await sizeLBtn!.trigger('click');
 
-    const deepCodingPreset = body
-      .findAll('button[type="button"]')
-      .find((btn) => btn.text().trim() === 'Deep Coding');
-    await deepCodingPreset!.trigger('click');
+    await body.find('[data-testid="task-preset-deep-coding"]').trigger('click');
 
+    await body.find('[data-testid="task-chip-prereqs"]').trigger('click');
     const prereqCheck = body.find(`input[type="checkbox"][aria-label="Step 1: Schema"]`);
     await prereqCheck.setValue(true);
 
@@ -239,12 +242,13 @@ describe('ProjectsView', () => {
       'analytical -3',
     );
 
-    // Edit Step 1: Step 2 and Step 3 must be disabled with "Creates cycle" badge
+    // Edit Step 1: expand Prerequisites chip; Step 2 and Step 3 must be disabled with "Creates cycle" badge
     await findTaskRow('Step 1: Schema')
       .find('button[aria-label="Edit Step 1: Schema"]')
       .trigger('click');
     await flushPromises();
 
+    await body.find('[data-testid="task-chip-prereqs"]').trigger('click');
     const step2Checkbox = body.find('input[type="checkbox"][aria-label="Step 2: API"]');
     const step3Checkbox = body.find('input[type="checkbox"][aria-label="Step 3: UI"]');
     expect(step2Checkbox.attributes('disabled')).toBeDefined();
@@ -330,7 +334,7 @@ describe('ProjectsView', () => {
     const addTaskBtn = wrapper.findAll('button').find((btn) => btn.text().includes('Add Task'));
     await addTaskBtn!.trigger('click');
     await flushPromises();
-    expect(body.text()).toContain('Recurrence Cadence');
+    expect(body.text()).toContain('Repeats');
 
     const cancelBtn = body
       .findAll('button[type="button"]')

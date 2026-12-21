@@ -24,10 +24,24 @@ const HORIZON_ALTITUDE_RAD = (-0.833 * Math.PI) / 180;
  * offset (each 15° = 1 hour) to avoid browser-timezone distortion
  * for distant locations.
  */
-function dateToSolarHour(date: Date, longitude: number): number {
+export function dateToSolarHour(date: Date, longitude: number): number {
   const utcHour = date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600;
   const lngOffset = longitude / 15;
   return (((utcHour + lngOffset) % 24) + 24) % 24;
+}
+
+/**
+ * Returns the minute of day (0–1439.999) aligned with getSunTimes():
+ * solar local time when a location is set, or wall-clock local time otherwise.
+ */
+export function getSolarMinuteOfDay(
+  location: Pick<UserLocation, 'latitude' | 'longitude'> | null,
+  date: Date,
+): number {
+  if (!location) {
+    return date.getHours() * 60 + date.getMinutes() + date.getSeconds() / 60;
+  }
+  return dateToSolarHour(date, location.longitude) * 60;
 }
 
 /**

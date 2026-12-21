@@ -1,10 +1,11 @@
 import { THEME_MODES, type ThemeMode, type ThemeSurface } from '@trycycle/shared';
+import type { SolarSkyTokens } from './solarSky';
 
 export const THEME_MODE_STORAGE_KEY = 'trycycle:theme-mode';
 export const THEME_RESOLVED_STORAGE_KEY = 'trycycle:theme-resolved';
 
 export const THEME_COLOR_DARK = '#0b0c0f';
-export const THEME_COLOR_LIGHT = '#f3f4f6';
+export const THEME_COLOR_LIGHT = '#efeae4';
 
 const VALID_THEME_MODES = new Set<string>(THEME_MODES);
 
@@ -59,4 +60,14 @@ export function applyThemeToDocument(
       // Ignore storage quota or blocked site-data errors
     }
   }
+}
+
+export function applySolarSkyToDocument(tokens: SolarSkyTokens): void {
+  if (typeof document === 'undefined') return;
+
+  const rootStyle = document.documentElement.style;
+  rootStyle.setProperty('--sky-top', tokens.skyTop);
+  rootStyle.setProperty('--sky-mid', tokens.skyMid);
+  rootStyle.setProperty('--sky-bot', tokens.skyBot);
+  rootStyle.setProperty('--celestial-layers', tokens.celestialLayers);
 }

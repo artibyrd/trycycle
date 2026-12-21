@@ -78,6 +78,45 @@
         "themeMode": {
           "type": "string",
           "enum": ["solar", "dark", "light", "system"]
+        },
+        "customPaletteColors": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "analytical": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+            "executive": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+            "social": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+            "creative": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+            "physical": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+          }
+        },
+        "savedCustomPalettes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "colors"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "name": { "type": "string", "minLength": 1 },
+              "colors": {
+                "type": "object",
+                "required": ["analytical", "executive", "social", "creative", "physical"],
+                "additionalProperties": false,
+                "properties": {
+                  "analytical": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+                  "executive": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+                  "social": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+                  "creative": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+                  "physical": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+                }
+              }
+            }
+          }
+        },
+        "activeCustomPaletteId": {
+          "type": ["string", "null"],
+          "minLength": 1
         }
       }
     }

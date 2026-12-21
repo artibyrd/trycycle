@@ -501,4 +501,72 @@ describe('Portable JSON Backup Schema & Validator (@trycycle/shared)', () => {
     });
     expect(() => parseBackupJson(badTheme)).toThrow(ValidationError);
   });
+
+  it('round-trips optional preferences.customPaletteColors and rejects malformed custom hex values', () => {
+    const data = makeFullData();
+    const withCustom = createBackupSnapshot(data, {
+      exportedAt: EXPORTED_AT,
+      preferences: {
+        paletteId: 'default',
+        location: null,
+        use24HourClock: true,
+        themeMode: 'solar',
+        customPaletteColors: {
+          analytical: '#ff551a',
+          physical: '#009E73',
+        },
+        savedCustomPalettes: [
+          {
+            id: 'preset-sunset',
+            name: 'Sunset Contrast',
+            colors: {
+              analytical: '#3b82f6',
+              executive: '#c084fc',
+              social: '#fb7185',
+              creative: '#fbbf24',
+              physical: '#009e73',
+            },
+          },
+        ],
+        activeCustomPaletteId: 'preset-sunset',
+      },
+    });
+    const parsed = parseBackupJson(serializeBackupJson(withCustom));
+    expect(parsed.backup.preferences?.customPaletteColors).toEqual({
+      analytical: '#FF551A',
+      physical: '#009E73',
+    });
+    expect(parsed.backup.preferences?.savedCustomPalettes).toEqual([
+      {
+        id: 'preset-sunset',
+        name: 'Sunset Contrast',
+        colors: {
+          analytical: '#3B82F6',
+          executive: '#C084FC',
+          social: '#FB7185',
+          creative: '#FBBF24',
+          physical: '#009E73',
+        },
+      },
+    ]);
+    expect(parsed.backup.preferences?.activeCustomPaletteId).toBe('preset-sunset');
+
+    const badHex = JSON.stringify({
+      ...withCustom,
+      preferences: {
+        ...withCustom.preferences,
+        customPaletteColors: { analytical: 'orange' },
+      },
+    });
+    expect(() => parseBackupJson(badHex)).toThrow(ValidationError);
+
+    const unknownMuscle = JSON.stringify({
+      ...withCustom,
+      preferences: {
+        ...withCustom.preferences,
+        customPaletteColors: { luck: '#FF551A' },
+      },
+    });
+    expect(() => parseBackupJson(unknownMuscle)).toThrow(ValidationError);
+  });
 });

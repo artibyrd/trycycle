@@ -61,11 +61,14 @@ describe('schedule/rings', () => {
         expect(hybridProject.dashed).toBe(true);
 
         // Role lens must assign 4 distinct fills across blocked/project/routine/rest
+        // and use palette.rest (Deep Twilight Indigo) rather than Physical green for rest blocks
+        const roleRest = resolveBlockVisualStyle(makeBlock({ role: 'rest' }), palette, 'role');
+        expect(roleRest.fill).toBe(palette.rest.fill);
         const roleFills = new Set([
           resolveBlockVisualStyle(makeBlock({ role: 'blocked' }), palette, 'role').fill,
           resolveBlockVisualStyle(makeBlock({ role: 'project' }), palette, 'role').fill,
           resolveBlockVisualStyle(makeBlock({ role: 'routine' }), palette, 'role').fill,
-          resolveBlockVisualStyle(makeBlock({ role: 'rest' }), palette, 'role').fill,
+          roleRest.fill,
         ]);
         expect(roleFills.size).toBe(4);
       }

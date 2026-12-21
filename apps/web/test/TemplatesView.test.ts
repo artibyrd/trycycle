@@ -135,7 +135,7 @@ describe('TemplatesView & DashboardView (Slice 2.4)', () => {
     await flushPromises();
 
     await body.find('[data-testid="slot-label-input"]').setValue('Sleep');
-    await body.find('[data-testid="slot-role-select"]').setValue('rest');
+    await body.find('[data-testid="slot-role-rest"]').trigger('click');
     await body.find('[data-testid="slot-start-select"]').setValue('1380');
     await body.find('[data-testid="slot-end-select"]').setValue('420');
     await flushPromises();
@@ -223,7 +223,8 @@ describe('TemplatesView & DashboardView (Slice 2.4)', () => {
     await wrapper.find('[data-testid="add-slot-btn"]').trigger('click');
     await flushPromises();
 
-    // Only recurring project tasks appear in selector
+    // Expand optional recurring task link; only recurring project tasks appear in selector
+    await body.find('[data-testid="toggle-recurring-link-btn"]').trigger('click');
     const taskSelect = body.find('[data-testid="recurring-task-select"]');
     expect(taskSelect.text()).toContain('Kitchen Reset');
     expect(taskSelect.text()).not.toContain(appTask.title);

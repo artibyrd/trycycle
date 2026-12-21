@@ -31,7 +31,7 @@
           var cs = document.querySelector('meta[name="color-scheme"]');
           if (cs) cs.content = mode === 'system' ? 'light dark' : resolved;
           var tc = document.querySelector('meta[name="theme-color"]');
-          if (tc) tc.content = resolved === 'dark' ? '#0b0c0f' : '#f3f4f6';
+          if (tc) tc.content = resolved === 'dark' ? '#0b0c0f' : '#efeae4';
         } catch (e) {}
       })();
     </script>
@@ -39,9 +39,7 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Trycycle — 24h Solar Routine &amp; Energy Cockpit</title>
   </head>
-  <body
-    class="bg-background text-foreground antialiased selection:bg-primary/25 selection:text-foreground"
-  >
+  <body class="text-foreground antialiased selection:bg-primary/25 selection:text-foreground">
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

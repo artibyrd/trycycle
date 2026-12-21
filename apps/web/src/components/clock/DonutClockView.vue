@@ -23,6 +23,7 @@ import {
 import BlockDetailPopover from '@/components/schedule/BlockDetailPopover.vue';
 import BlockFormDialog from '@/components/schedule/BlockFormDialog.vue';
 import GapSuggestionsPopover from '@/components/schedule/GapSuggestionsPopover.vue';
+import ClockKeyPopover from '@/components/shared/ClockKeyPopover.vue';
 import TodayOptionsPopover from '@/components/today/TodayOptionsPopover.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -377,6 +378,7 @@ function openBlockDialog(
           open
         </span>
       </template>
+      <ClockKeyPopover />
     </div>
 
     <!-- Active Comparison Rings Pills (only shown when > 0 rings enabled) -->

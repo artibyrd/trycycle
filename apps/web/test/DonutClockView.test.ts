@@ -150,13 +150,13 @@ describe('DonutClockView & DashboardView (Slice 3.3)', () => {
     expect(arc.attributes('data-hatched')).toBe('false');
     expect(arc.attributes('fill')).not.toContain('url(#');
 
-    // Switch to Muscle / Fatigue lens (uses analytical swatch #38BDF8 on default palette)
+    // Switch to Muscle / Fatigue lens (uses analytical swatch on active dark/light palette)
     await body.find('[data-testid="lens-btn-muscle"]').trigger('click');
     await flushPromises();
     arc = wrapper.find(`[data-testid="donut-arc-${dayJob.id}"]`);
     expect(arc.attributes('data-lens')).toBe('muscle');
     expect(arc.attributes('data-hatched')).toBe('false');
-    expect(arc.attributes('fill')).toBe('#38BDF8');
+    expect(arc.attributes('fill')).toBe(useSettingsStore().activePalette.muscles.analytical.fill);
   });
 
   it('toggles up to 3 outer concentric comparison rings (Template Baseline, Yesterday, Morning Plan)', async () => {

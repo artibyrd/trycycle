@@ -9,7 +9,7 @@ import {
   type Task,
   type TaskSize,
 } from '@trycycle/shared';
-import StatProfileEditor from '@/components/shared/StatProfileEditor.vue';
+import EnergyPresetPicker from '@/components/shared/EnergyPresetPicker.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
@@ -39,16 +39,24 @@ const leftOffNote = ref('');
 const selectedPrereqs = ref<string[]>([]);
 const recurrenceCadence = ref<RecurrenceCadence>('daily');
 const customCadenceDays = ref<number>(3);
+const showNotes = ref(false);
+const showPrereqs = ref(false);
+const showLeftOff = ref(false);
 const errorMessage = ref('');
 const saving = ref(false);
 
 const isEditMode = computed(() => Boolean(props.task));
 const isRecurring = computed(() => props.projectKind === 'recurring');
 
+const dialogTitle = computed(() => {
+  if (isEditMode.value) return 'Edit Task';
+  return isRecurring.value ? 'New Recurring Task' : 'New Task';
+});
+
 const SIZE_OPTIONS: readonly { value: TaskSize; label: string; hint: string }[] = [
-  { value: 'S', label: 'S', hint: '15-45m' },
-  { value: 'M', label: 'M', hint: '45-90m' },
-  { value: 'L', label: 'L', hint: '90-180m' },
+  { value: 'S', label: 'S', hint: '30m' },
+  { value: 'M', label: 'M', hint: '1h' },
+  { value: 'L', label: 'L', hint: '2h+' },
 ];
 
 const CADENCE_OPTIONS: readonly { value: RecurrenceCadence; label: string }[] = [
@@ -74,6 +82,9 @@ watch(
       task?.customCadenceDays !== null && task?.customCadenceDays !== undefined
         ? Math.max(1, task.customCadenceDays)
         : 3;
+    showNotes.value = Boolean(task?.notes && task.notes.trim().length > 0);
+    showLeftOff.value = Boolean(task?.leftOffNote && task.leftOffNote.trim().length > 0);
+    showPrereqs.value = Boolean(task && task.prerequisites.length > 0);
     errorMessage.value = '';
   },
   { immediate: true },
@@ -185,29 +196,31 @@ async function handleSubmit(): Promise<void> {
 <template>
   <Dialog
     :open="props.open"
-    :title="isEditMode ? 'Edit Stepping-Stone Task' : 'New Stepping-Stone Task'"
-    description="Define task size, 5-muscle energy profile, breadcrumbs, and prerequisites."
-    content-class="max-w-2xl"
+    :title="dialogTitle"
+    content-class="max-w-lg p-5"
     @update:open="emit('update:open', $event)"
   >
     <form id="task-form" class="space-y-4" @submit.prevent="handleSubmit">
-      <div class="grid gap-4 sm:grid-cols-[1fr_auto]">
+      <!-- Core: Title + Inline S/M/L Size Pills -->
+      <div class="grid items-end gap-3 sm:grid-cols-[1fr_auto]">
         <div class="space-y-1.5">
-          <label for="task-title-input" class="text-xs font-medium text-foreground">
-            Task Title
-          </label>
+          <label for="task-title-input" class="text-xs font-semibold text-foreground"> Task </label>
           <input
             id="task-title-input"
             v-model="title"
             type="text"
             placeholder="e.g., Measure & frame closet shelving"
-            class="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+            class="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
 
         <div class="space-y-1.5">
-          <span class="block text-xs font-medium text-foreground">Size</span>
-          <div class="grid grid-cols-3 gap-1.5" role="group" aria-label="Task size">
+          <span class="block text-xs font-semibold text-foreground">Size</span>
+          <div
+            class="inline-flex h-10 items-center rounded-lg border border-border bg-surface-inset p-0.5"
+            role="group"
+            aria-label="Task size"
+          >
             <button
               v-for="opt in SIZE_OPTIONS"
               :key="opt.value"
@@ -215,34 +228,30 @@ async function handleSubmit(): Promise<void> {
               :aria-pressed="size === opt.value"
               :class="
                 cn(
-                  'rounded-lg border px-2.5 py-1.5 text-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'rounded-md px-2.5 py-1 text-center leading-tight transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   size === opt.value
-                    ? 'border-primary bg-primary/15 text-primary'
-                    : 'border-border bg-background/60 text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                    ? 'bg-primary/15 text-primary'
+                    : 'text-muted-foreground hover:text-foreground',
                 )
               "
               @click="size = opt.value"
             >
-              <div class="font-mono text-xs font-semibold">{{ opt.label }}</div>
-              <div class="text-[10px] opacity-80">{{ opt.hint }}</div>
+              <span class="block font-mono text-xs font-bold">{{ opt.label }}</span>
+              <span class="block text-[9.5px] opacity-80">{{ opt.hint }}</span>
             </button>
           </div>
         </div>
       </div>
 
+      <!-- Compact Single-Line Repeats Bar (only for recurring projects) -->
       <div
         v-if="isRecurring"
-        class="space-y-2 rounded-lg border border-border bg-background/40 p-3"
+        class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface-inset px-3 py-2"
       >
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="text-xs font-medium text-foreground">Recurrence Cadence</span>
-          <span class="text-[11px] text-muted-foreground">
-            Recurring tasks stay open and complete per scheduled block
-          </span>
-        </div>
+        <span class="text-xs font-semibold text-foreground">Repeats</span>
 
         <div class="flex flex-wrap items-center gap-2">
-          <div class="inline-flex rounded-lg border border-border bg-background/70 p-0.5">
+          <div class="inline-flex rounded-md border border-border bg-card p-0.5">
             <button
               v-for="opt in CADENCE_OPTIONS"
               :key="opt.value"
@@ -250,9 +259,9 @@ async function handleSubmit(): Promise<void> {
               :aria-pressed="recurrenceCadence === opt.value"
               :class="
                 cn(
-                  'rounded-md px-3 py-1 text-xs font-medium transition-colors cursor-pointer',
+                  'rounded px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer',
                   recurrenceCadence === opt.value
-                    ? 'bg-primary/20 text-primary'
+                    ? 'bg-primary/15 text-primary'
                     : 'text-muted-foreground hover:text-foreground',
                 )
               "
@@ -262,44 +271,86 @@ async function handleSubmit(): Promise<void> {
             </button>
           </div>
 
-          <div v-if="recurrenceCadence === 'custom'" class="flex items-center gap-2">
-            <label for="custom-cadence-days" class="text-xs text-muted-foreground"> Every </label>
+          <div v-if="recurrenceCadence === 'custom'" class="flex items-center gap-1.5">
+            <label for="custom-cadence-days" class="text-xs text-muted-foreground">Every</label>
             <input
               id="custom-cadence-days"
               v-model.number="customCadenceDays"
               type="number"
               min="1"
               step="1"
-              class="w-20 rounded-lg border border-input bg-background px-2.5 py-1 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              class="h-7 w-16 rounded-md border border-input bg-background px-2 font-mono text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
             />
             <span class="text-xs text-muted-foreground">days</span>
           </div>
         </div>
       </div>
 
-      <div class="space-y-1.5">
-        <span class="block text-xs font-medium text-foreground">
-          5-Muscle Stat Modifier Profile
-        </span>
-        <StatProfileEditor v-model="statProfile" compact />
-      </div>
+      <!-- Option 2A Shared Energy Feel Presets + Collapsed 5-Muscle Fine-Tune -->
+      <EnergyPresetPicker
+        v-model="statProfile"
+        preset-test-id-prefix="task-preset"
+        fine-tune-test-id="task-fine-tune-btn"
+        editor-panel-test-id="task-stat-editor-panel"
+        summary-test-id="task-stat-summary"
+      />
 
-      <div class="grid gap-4 sm:grid-cols-2">
-        <div class="space-y-1.5">
-          <label for="task-left-off-input" class="text-xs font-medium text-foreground">
-            Where I Left Off
-          </label>
-          <input
-            id="task-left-off-input"
-            v-model="leftOffNote"
-            type="text"
-            placeholder="e.g., Cut 2x4 cleats; need pilot holes"
-            class="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-          />
+      <!-- Progressive Disclosure Chips for Optional Fields -->
+      <div class="space-y-3 border-t border-border/70 pt-3">
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            data-testid="task-chip-notes"
+            :aria-expanded="showNotes"
+            class="rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+            :class="
+              showNotes
+                ? 'border-primary/50 bg-primary/10 text-primary'
+                : 'border-dashed border-border text-muted-foreground hover:border-primary/40 hover:text-foreground'
+            "
+            @click="showNotes = !showNotes"
+          >
+            {{ showNotes ? 'Notes' : '+ Notes' }}
+          </button>
+
+          <button
+            v-if="prereqCandidates.length > 0"
+            type="button"
+            data-testid="task-chip-prereqs"
+            :aria-expanded="showPrereqs"
+            class="rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+            :class="
+              showPrereqs || selectedPrereqs.length > 0
+                ? 'border-primary/50 bg-primary/10 text-primary'
+                : 'border-dashed border-border text-muted-foreground hover:border-primary/40 hover:text-foreground'
+            "
+            @click="showPrereqs = !showPrereqs"
+          >
+            {{
+              selectedPrereqs.length > 0
+                ? `Prerequisites (${selectedPrereqs.length})`
+                : `+ Prerequisites (${prereqCandidates.length})`
+            }}
+          </button>
+
+          <button
+            type="button"
+            data-testid="task-chip-leftoff"
+            :aria-expanded="showLeftOff"
+            class="rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+            :class="
+              showLeftOff
+                ? 'border-primary/50 bg-primary/10 text-primary'
+                : 'border-dashed border-border text-muted-foreground hover:border-primary/40 hover:text-foreground'
+            "
+            @click="showLeftOff = !showLeftOff"
+          >
+            {{ showLeftOff ? 'Where I left off' : '+ Where I left off' }}
+          </button>
         </div>
 
-        <div class="space-y-1.5">
-          <label for="task-notes-input" class="text-xs font-medium text-foreground"> Notes </label>
+        <div v-if="showNotes" class="space-y-1">
+          <label for="task-notes-input" class="text-xs font-medium text-foreground">Notes</label>
           <textarea
             id="task-notes-input"
             v-model="notes"
@@ -308,57 +359,60 @@ async function handleSubmit(): Promise<void> {
             class="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
-      </div>
 
-      <div class="space-y-2">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-medium text-foreground">Prerequisites (Same Project)</span>
-          <span class="text-[11px] text-muted-foreground">
-            Cycle-creating candidates are locked automatically
-          </span>
-        </div>
+        <div v-if="showPrereqs && prereqCandidates.length > 0" class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-medium text-foreground">Must finish before this task</span>
+            <span class="text-[11px] text-muted-foreground">Cycles locked automatically</span>
+          </div>
 
-        <div
-          v-if="prereqCandidates.length === 0"
-          class="rounded-lg border border-dashed border-border px-3 py-2.5 text-xs text-muted-foreground"
-        >
-          No other tasks in this project yet. Add more tasks to chain prerequisites.
-        </div>
-
-        <div
-          v-else
-          data-testid="prereq-selector-list"
-          class="max-h-44 space-y-1.5 overflow-y-auto rounded-lg border border-border bg-background/40 p-2.5"
-        >
-          <label
-            v-for="candidate in prereqCandidates"
-            :key="candidate.task.id"
-            :class="
-              cn(
-                'flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs transition-colors',
-                candidate.createsCycle
-                  ? 'cursor-not-allowed opacity-60'
-                  : 'cursor-pointer hover:bg-accent/50',
-              )
-            "
+          <div
+            data-testid="prereq-selector-list"
+            class="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-border bg-surface-inset p-2"
           >
-            <span class="flex min-w-0 items-center gap-2">
-              <input
-                type="checkbox"
-                :checked="candidate.checked"
-                :disabled="candidate.createsCycle"
-                :aria-label="candidate.task.title"
-                class="h-3.5 w-3.5 rounded border-border bg-background accent-primary"
-                @change="togglePrereq(candidate)"
-              />
-              <span class="truncate text-foreground">{{ candidate.task.title }}</span>
-            </span>
+            <label
+              v-for="candidate in prereqCandidates"
+              :key="candidate.task.id"
+              :class="
+                cn(
+                  'flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs transition-colors',
+                  candidate.createsCycle
+                    ? 'cursor-not-allowed opacity-60'
+                    : 'cursor-pointer hover:bg-accent/50',
+                )
+              "
+            >
+              <span class="flex min-w-0 items-center gap-2">
+                <input
+                  type="checkbox"
+                  :checked="candidate.checked"
+                  :disabled="candidate.createsCycle"
+                  :aria-label="candidate.task.title"
+                  class="h-3.5 w-3.5 rounded border-border bg-background accent-primary"
+                  @change="togglePrereq(candidate)"
+                />
+                <span class="truncate text-foreground">{{ candidate.task.title }}</span>
+              </span>
 
-            <span class="flex shrink-0 items-center gap-1.5">
-              <Badge v-if="candidate.createsCycle" variant="warning">Creates cycle</Badge>
-              <Badge v-else-if="candidate.task.done" variant="success">Done</Badge>
-            </span>
+              <span class="flex shrink-0 items-center gap-1.5">
+                <Badge v-if="candidate.createsCycle" variant="warning">Creates cycle</Badge>
+                <Badge v-else-if="candidate.task.done" variant="success">Done</Badge>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <div v-if="showLeftOff" class="space-y-1">
+          <label for="task-left-off-input" class="text-xs font-medium text-foreground">
+            Where I Left Off
           </label>
+          <input
+            id="task-left-off-input"
+            v-model="leftOffNote"
+            type="text"
+            placeholder="e.g., Cut 2×4 cleats; need pilot holes"
+            class="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+          />
         </div>
       </div>
 
